@@ -347,3 +347,93 @@ def test_build_state_graph_fan_out_edge_reaches_add_conditional_edges() -> None:
     # build_state_graph must reach line 192 (fan-out add_conditional_edges)
     compiled = build_state_graph(spec, registry)
     assert compiled is not None
+
+
+# ---------------------------------------------------------------------------
+# fallback routing for every edge shape
+# ---------------------------------------------------------------------------
+
+_FALLBACK_EDGES: dict[str, list[dict[str, Any]]] = {
+    "terminal": [],
+    "single": [{"source": "a", "target": "c"}],
+    "multiple": [{"source": "a", "target": "c"}, {"source": "a", "target": "d"}],
+    "conditional": [
+        {"source": "a", "target": "c", "condition": "x"},
+        {"source": "a", "target": "d", "condition": "y"},
+    ],
+    "fan_out": [
+        {"source": "a", "target": "c", "fan_out": {"items_key": "items", "item_key": "item"}}
+    ],
+}
+
+
+def _run_fallback_graph(
+    shape: str, *, fail: bool, start: dict[str, Any] | None = None
+) -> list[str]:
+    """Runs a graph whose node ``a`` declares ``fallback: b`` and returns the called nodes."""
+    calls: list[str] = []
+
+    def primary(state: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        calls.append("a")
+        if fail:
+            raise RuntimeError("boom")
+        update: dict[str, Any] = {"items": [1, 2]}
+        if shape == "conditional" and not start:
+            update["__next__"] = "x"
+        return update
+
+    def record(name: str) -> Any:
+        def _handler(state: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+            calls.append(name)
+            return {}
+
+        return _handler
+
+    payload: dict[str, Any] = {
+        "version": "1.0",
+        "start_at": "a",
+        "end_at": ["a", "b"] if shape == "terminal" else ["b", "c", "d"],
+        "nodes": [
+            {"id": "a", "handler": "a", "fallback": "b"},
+            *({"id": name, "handler": name} for name in ("b", "c", "d")),
+        ],
+        "edges": _FALLBACK_EDGES[shape],
+    }
+    if shape in ("multiple", "fan_out"):
+        # Parallel nodes need separate channels instead of a single dict state.
+        payload["state_schema"] = {"items": {"type": "list"}}
+        if shape == "multiple":
+            payload["state_schema"] = {"items": {"type": "list", "reducer": "add"}}
+    registry = InMemoryNodeRegistry({"a": primary, **{n: record(n) for n in ("b", "c", "d")}})
+    graph = build_state_graph(_make_spec(payload), registry)
+    graph.invoke(start or {}, {"recursion_limit": 10})
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("shape", "expected"),
+    [
+        ("terminal", ["a"]),
+        ("single", ["a", "c"]),
+        ("multiple", ["a", "c", "d"]),
+        ("conditional", ["a", "c"]),
+        ("fan_out", ["a", "c", "c"]),
+    ],
+)
+def test_fallback_node_follows_its_own_edges_on_success(shape: str, expected: list[str]) -> None:
+    """ノードが fallback を宣言していても、成功したら元の辺どおりに 1 回だけ進む (#55)."""
+    calls = _run_fallback_graph(shape, fail=False)
+    assert calls[0] == "a"
+    assert sorted(calls) == expected
+
+
+@pytest.mark.parametrize("shape", sorted(_FALLBACK_EDGES))
+def test_fallback_node_routes_to_fallback_on_failure(shape: str) -> None:
+    """どの形の辺でも、失敗したら fallback 先だけに進む."""
+    assert _run_fallback_graph(shape, fail=True) == ["a", "b"]
+
+
+def test_leftover_fallback_label_is_not_treated_as_failure() -> None:
+    """前のノードが残した __fallback__ を、成功した条件分岐ノードの失敗と取り違えない."""
+    with pytest.raises(GraphBuildError, match="unknown conditional route"):
+        _run_fallback_graph("conditional", fail=False, start={"__next__": "__fallback__"})

@@ -8,6 +8,9 @@ For the canonical changelog (Japanese), see [CHANGELOG.md](https://github.com/sh
 
 ## [Unreleased]
 
+### Fixed
+- 🐛 **Nodes declaring `fallback` did not proceed correctly on success**: A node with no outgoing edges, or with two or more unconditional edges, routed back to itself until the recursion limit. A node with conditional edges stopped with `unknown conditional route`, a node with a `fan_out` edge ran extra times, and neither reached its fallback node on failure. Such nodes now follow their own edges on success (or end the graph when there are none), and go only to the fallback node on failure (#55)
+
 ## [1.2.0] - 2026-03-01
 
 ### Changed
