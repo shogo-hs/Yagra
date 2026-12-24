@@ -636,3 +636,21 @@ def test_explain_workflow_prompt_ref_without_workflow_dir_emits_warning() -> Non
     assert len(result["warnings"]) == 1
     assert result["warnings"][0]["code"] == "prompt_ref_unresolved"
     assert result["warnings"][0]["node_id"] == "node_a"
+
+
+def test_explain_workflow_without_prompt_ref_emits_no_warning() -> None:
+    result = explain_workflow(_make_spec({}), workflow_dir=None)
+    assert result["warnings"] == []
+
+
+def test_explain_workflow_prompt_ref_with_workflow_dir_emits_no_warning(tmp_path: Path) -> None:
+    (tmp_path / "prompt.yaml").write_text("user: 'Hello {name}'\n", encoding="utf-8")
+    spec = _make_spec(
+        {
+            "nodes": [
+                {"id": "node_a", "handler": "llm", "params": {"prompt_ref": "prompt.yaml"}},
+            ]
+        }
+    )
+    result = explain_workflow(spec, workflow_dir=tmp_path)
+    assert result["warnings"] == []

@@ -138,6 +138,28 @@ class TestJudgeHandlerHappyPath:
         assert jr["reasoning"] == "Accurate and relevant"
         assert len(jr["rubric_items"]) == 2
 
+    def test_non_numeric_scores_have_no_overall(self) -> None:
+        """Confirms _overall is omitted when no criterion has a numeric score."""
+        from yagra.handlers.judge import create_judge_handler
+
+        provider = _FakeProvider(
+            response={
+                "score": {"relevance": "good", "accuracy": "bad"},
+                "reasoning": "ok",
+                "rubric_items": [],
+            }
+        )
+        handler = create_judge_handler(provider=provider, retry=1)
+        result = handler(
+            state={"query": "x"},
+            params={
+                "rubric": _BASIC_RUBRIC,
+                "prompt": {"system": "Judge", "user": "{query}"},
+            },
+        )
+
+        assert result["judge_result"]["score"] == {"relevance": "good", "accuracy": "bad"}
+
     def test_custom_output_key(self) -> None:
         """Confirms params.output_key is respected."""
         from yagra.handlers.judge import create_judge_handler
