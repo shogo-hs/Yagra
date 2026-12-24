@@ -214,7 +214,7 @@ def build_state_graph(  # noqa: C901 - 既存の関数。分割は別に扱う�
     for node in spec.nodes:
         if node.fallback is None:
             continue
-        on_success, destinations = _resolve_success_route(
+        on_success, success_paths = _resolve_success_route(
             node_id=node.id,
             route_map=conditional_by_source.get(node.id),
             fanout=fanout_by_source.get(node.id),
@@ -222,8 +222,8 @@ def build_state_graph(  # noqa: C901 - 既存の関数。分割は別に扱う�
         )
         state_graph.add_conditional_edges(
             node.id,
-            _build_fallback_router(node.fallback, on_success),
-            list(dict.fromkeys([node.fallback, *destinations])),
+            _build_fallback_router(on_success),
+            {**success_paths, "__fallback__": node.fallback},
         )
 
     for end_node in spec.end_at:
@@ -571,7 +571,7 @@ def _resolve_success_route(
     route_map: Mapping[str, str] | None,
     fanout: _FanOutWithTarget | None,
     targets: list[str],
-) -> tuple[Callable[[Any], Any], list[str]]:
+) -> tuple[Callable[[Any], Any], Mapping[Any, str]]:
     """Resolves where a fallback-enabled node goes when it succeeds.
 
     Args:
@@ -581,33 +581,29 @@ def _resolve_success_route(
         targets: Unconditional edge targets. Empty means the graph ends at this node.
 
     Returns:
-        Tuple of (function returning the destinations for a state, all possible destinations).
+        Tuple of (function returning the path keys for a state, mapping of path key to node ID).
     """
     if route_map is not None:
-        select_label = _build_router(source=node_id, route_map=route_map)
-        return lambda state: route_map[select_label(state)], list(route_map.values())
+        return _build_router(source=node_id, route_map=route_map), route_map
     if fanout is not None:
-        return _build_fan_out_dispatcher(fanout=fanout), [fanout.target]
+        return _build_fan_out_dispatcher(fanout=fanout), {fanout.target: fanout.target}
     destinations = targets or [END]
-    return lambda state: destinations, destinations
+    return lambda state: destinations, {name: name for name in destinations}
 
 
-def _build_fallback_router(
-    fallback_node_id: str, on_success: Callable[[Any], Any]
-) -> Callable[[Any], Any]:
+def _build_fallback_router(on_success: Callable[[Any], Any]) -> Callable[[Any], Any]:
     """Returns a router for fallback-enabled nodes.
 
     Args:
-        fallback_node_id: Node to run when ``state["__next__"]`` is ``"__fallback__"``.
-        on_success: Function returning the destinations when the node succeeded.
+        on_success: Function returning the path keys when the node succeeded.
 
     Returns:
-        Router callable.
+        Router callable. Returns ``"__fallback__"`` when the node failed.
     """
 
     def _route(state: Mapping[str, Any]) -> Any:
         if state.get("__next__") == "__fallback__":
-            return fallback_node_id
+            return "__fallback__"
         return on_success(state)
 
     return _route
