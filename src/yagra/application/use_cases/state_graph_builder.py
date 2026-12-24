@@ -5,14 +5,14 @@ from __future__ import annotations
 import operator
 import threading
 import time
-from collections.abc import Hashable, Mapping
+from collections.abc import Callable, Hashable, Mapping
 from copy import deepcopy
 from os import PathLike
 from pathlib import Path
 from typing import Annotated, Any, TypedDict, cast
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from langgraph.graph import StateGraph
+from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Send
@@ -186,13 +186,14 @@ def build_state_graph(
 
     for source, targets in unconditional_by_source.items():
         if source in fallback_node_ids:
-            # Skip unconditional edges for fallback nodes — they will be
-            # replaced by conditional edges with fallback routing below.
+            # Edges of fallback nodes are added together with fallback routing below.
             continue
         for target in targets:
             state_graph.add_edge(source, target)
 
     for source, route_map in conditional_by_source.items():
+        if source in fallback_node_ids:
+            continue
         hashable_route_map = cast(dict[Hashable, str], dict(route_map))
         state_graph.add_conditional_edges(
             source,
@@ -201,34 +202,29 @@ def build_state_graph(
         )
 
     for source, fanout in fanout_by_source.items():
+        if source in fallback_node_ids:
+            continue
         state_graph.add_conditional_edges(
             source,
             _build_fan_out_dispatcher(fanout=fanout),
         )
 
-    # Auto-generate conditional edges for nodes with fallback targets.
-    # A fallback node's runner wraps the handler in try-except and sets
-    # state["__next__"] = "__fallback__" on failure, routing to the fallback node.
+    # A fallback node's runner sets state["__next__"] = "__fallback__" on failure.
+    # Route failures to the fallback node, and successes along the node's own edges.
     for node in spec.nodes:
-        if node.fallback is not None and node.id not in conditional_by_source:
-            # Determine the "continue" target: the original unconditional edge target(s)
-            continue_targets = unconditional_by_source.get(node.id, [])
-            if len(continue_targets) == 1:
-                continue_target = continue_targets[0]
-            else:
-                # If no unconditional edges or multiple, route back to self
-                # (will be handled by downstream edges)
-                continue_target = node.id
-
-            hashable_map = cast(
-                dict[Hashable, str],
-                {"__fallback__": node.fallback, "__continue__": continue_target},
-            )
-            state_graph.add_conditional_edges(
-                node.id,
-                _build_fallback_router(node.id),
-                hashable_map,
-            )
+        if node.fallback is None:
+            continue
+        on_success, success_paths = _resolve_success_route(
+            node_id=node.id,
+            route_map=conditional_by_source.get(node.id),
+            fanout=fanout_by_source.get(node.id),
+            targets=unconditional_by_source.get(node.id, []),
+        )
+        state_graph.add_conditional_edges(
+            node.id,
+            _build_fallback_router(on_success),
+            {**success_paths, "__fallback__": node.fallback},
+        )
 
     for end_node in spec.end_at:
         state_graph.set_finish_point(end_node)
@@ -498,7 +494,7 @@ def _build_node_runner(
         runner = _wrap_with_retry(runner, retry_spec)
 
     if fallback_node_id is not None:
-        runner = _wrap_with_fallback(runner, fallback_node_id)
+        runner = _wrap_with_fallback(runner, is_cond_source=is_cond_source)
 
     return runner
 
@@ -570,24 +566,45 @@ def _build_router(source: str, route_map: Mapping[str, str]) -> NodeHandler:
     return _route
 
 
-def _build_fallback_router(node_id: str) -> NodeHandler:
-    """Returns a router for fallback-enabled nodes.
-
-    Checks ``state["__next__"]`` for ``"__fallback__"`` to route to the fallback
-    node, otherwise returns ``"__continue__"`` for normal downstream processing.
+def _resolve_success_route(
+    node_id: str,
+    route_map: Mapping[str, str] | None,
+    fanout: _FanOutWithTarget | None,
+    targets: list[str],
+) -> tuple[Callable[[Any], Any], Mapping[Any, str]]:
+    """Resolves where a fallback-enabled node goes when it succeeds.
 
     Args:
         node_id: Node ID (for error messages).
+        route_map: Conditional edges of the node, if any.
+        fanout: Fan-out edge of the node, if any.
+        targets: Unconditional edge targets. Empty means the graph ends at this node.
 
     Returns:
-        Router callable.
+        Tuple of (function returning the path keys for a state, mapping of path key to node ID).
+    """
+    if route_map is not None:
+        return _build_router(source=node_id, route_map=route_map), route_map
+    if fanout is not None:
+        return _build_fan_out_dispatcher(fanout=fanout), {fanout.target: fanout.target}
+    destinations = targets or [END]
+    return lambda state: destinations, {name: name for name in destinations}
+
+
+def _build_fallback_router(on_success: Callable[[Any], Any]) -> Callable[[Any], Any]:
+    """Returns a router for fallback-enabled nodes.
+
+    Args:
+        on_success: Function returning the path keys when the node succeeded.
+
+    Returns:
+        Router callable. Returns ``"__fallback__"`` when the node failed.
     """
 
-    def _route(state: Mapping[str, Any]) -> str:
-        label = state.get("__next__")
-        if label == "__fallback__":
+    def _route(state: Mapping[str, Any]) -> Any:
+        if state.get("__next__") == "__fallback__":
             return "__fallback__"
-        return "__continue__"
+        return on_success(state)
 
     return _route
 
@@ -660,7 +677,7 @@ def _wrap_with_timeout(runner: NodeHandler, timeout_seconds: int) -> NodeHandler
     return _timed_run
 
 
-def _wrap_with_fallback(runner: NodeHandler, fallback_node_id: str) -> NodeHandler:
+def _wrap_with_fallback(runner: NodeHandler, is_cond_source: bool = False) -> NodeHandler:
     """Wraps a node runner with fallback routing on failure.
 
     On exception, sets ``state["__error__"]`` with the error message and
@@ -668,8 +685,8 @@ def _wrap_with_fallback(runner: NodeHandler, fallback_node_id: str) -> NodeHandl
 
     Args:
         runner: Node runner callable to wrap.
-        fallback_node_id: Target fallback node ID (for documentation; routing
-            is handled by ``_build_fallback_router``).
+        is_cond_source: Whether this node is the source of a conditional edge.
+            If True, the branch label the handler wrote to ``__next__`` is kept.
 
     Returns:
         Wrapped runner with fallback logic.
@@ -678,8 +695,10 @@ def _wrap_with_fallback(runner: NodeHandler, fallback_node_id: str) -> NodeHandl
     def _fallback_run(state: Mapping[str, Any]) -> dict[str, Any]:
         try:
             result = cast(dict[str, Any], runner(state))
-            # On success, mark for normal continuation
-            result["__next__"] = "__continue__"
+            # On success, mark for normal continuation. A conditional source keeps its
+            # own label, unless it is a "__fallback__" left over from an earlier node.
+            if not is_cond_source or result.get("__next__") == "__fallback__":
+                result["__next__"] = "__continue__"
             return result
         except Exception as exc:
             merged = dict(state)
