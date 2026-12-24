@@ -367,6 +367,16 @@ _FALLBACK_EDGES: dict[str, list[dict[str, Any]]] = {
 }
 
 
+def _recording_handler(calls: list[str], name: str) -> Any:
+    """Returns a handler that records its name and returns an empty update."""
+
+    def _handler(state: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        calls.append(name)
+        return {}
+
+    return _handler
+
+
 def _run_fallback_graph(
     shape: str, *, fail: bool, start: dict[str, Any] | None = None
 ) -> list[str]:
@@ -381,13 +391,6 @@ def _run_fallback_graph(
         if shape == "conditional" and not start:
             update["__next__"] = "x"
         return update
-
-    def record(name: str) -> Any:
-        def _handler(state: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
-            calls.append(name)
-            return {}
-
-        return _handler
 
     payload: dict[str, Any] = {
         "version": "1.0",
@@ -404,7 +407,9 @@ def _run_fallback_graph(
         payload["state_schema"] = {"items": {"type": "list"}}
         if shape == "multiple":
             payload["state_schema"] = {"items": {"type": "list", "reducer": "add"}}
-    registry = InMemoryNodeRegistry({"a": primary, **{n: record(n) for n in ("b", "c", "d")}})
+    registry = InMemoryNodeRegistry(
+        {"a": primary, **{n: _recording_handler(calls, n) for n in ("b", "c", "d")}}
+    )
     graph = build_state_graph(_make_spec(payload), registry)
     graph.invoke(start or {}, {"recursion_limit": 10})
     return calls
@@ -457,3 +462,64 @@ def test_fallback_node_keeps_branch_labels_in_graph_drawing() -> None:
     graph = build_state_graph(spec, InMemoryNodeRegistry({"h": lambda state, params: {}}))
     labels = {edge.target: edge.data for edge in graph.get_graph().edges if edge.source == "a"}
     assert labels == {"b": "__fallback__", "c": "x", "d": "y"}
+
+
+def test_fallback_node_with_retry_and_no_edges_stops_after_recovery() -> None:
+    """再試行で成功した終端ノードは、もう一度実行されずに終わる."""
+    calls: list[str] = []
+
+    def flaky(state: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        calls.append("a")
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        return {}
+
+    spec = _make_spec(
+        {
+            "version": "1.0",
+            "start_at": "a",
+            "end_at": ["a", "b"],
+            "nodes": [
+                {
+                    "id": "a",
+                    "handler": "a",
+                    "fallback": "b",
+                    "retry": {"max_attempts": 2, "base_delay_seconds": 0.01},
+                },
+                {"id": "b", "handler": "b"},
+            ],
+            "edges": [],
+        }
+    )
+    registry = InMemoryNodeRegistry({"a": flaky, "b": _recording_handler(calls, "b")})
+    build_state_graph(spec, registry).invoke({}, {"recursion_limit": 10})
+    assert calls == ["a", "a"]
+
+
+def test_conditional_node_recovers_after_returning_from_fallback() -> None:
+    """失敗して fallback 先から戻ってきた条件分岐ノードは、次に成功したらラベルどおりに進む."""
+    calls: list[str] = []
+
+    def flaky(state: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        calls.append("a")
+        if len(calls) == 1:
+            raise RuntimeError("boom")
+        return {"__next__": "x"}
+
+    spec = _make_spec(
+        {
+            "version": "1.0",
+            "start_at": "a",
+            "end_at": ["c", "d"],
+            "nodes": [
+                {"id": "a", "handler": "a", "fallback": "b"},
+                *({"id": name, "handler": name} for name in ("b", "c", "d")),
+            ],
+            "edges": [*_FALLBACK_EDGES["conditional"], {"source": "b", "target": "a"}],
+        }
+    )
+    registry = InMemoryNodeRegistry(
+        {"a": flaky, **{n: _recording_handler(calls, n) for n in ("b", "c", "d")}}
+    )
+    build_state_graph(spec, registry).invoke({}, {"recursion_limit": 10})
+    assert calls == ["a", "b", "a", "c"]
