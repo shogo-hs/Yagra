@@ -437,3 +437,23 @@ def test_leftover_fallback_label_is_not_treated_as_failure() -> None:
     """前のノードが残した __fallback__ を、成功した条件分岐ノードの失敗と取り違えない."""
     with pytest.raises(GraphBuildError, match="unknown conditional route"):
         _run_fallback_graph("conditional", fail=False, start={"__next__": "__fallback__"})
+
+
+def test_fallback_node_keeps_branch_labels_in_graph_drawing() -> None:
+    """描いた図の条件分岐のラベルが、fallback を宣言しても残る."""
+    spec = _make_spec(
+        {
+            "version": "1.0",
+            "start_at": "a",
+            "end_at": ["b", "c", "d"],
+            "nodes": [
+                {"id": "a", "handler": "h", "fallback": "b"},
+                *({"id": name, "handler": "h"} for name in ("b", "c", "d")),
+            ],
+            "edges": _FALLBACK_EDGES["conditional"],
+            "state_schema": {"items": {"type": "list", "reducer": "add"}},
+        }
+    )
+    graph = build_state_graph(spec, InMemoryNodeRegistry({"h": lambda state, params: {}}))
+    labels = {edge.target: edge.data for edge in graph.get_graph().edges if edge.source == "a"}
+    assert labels == {"b": "__fallback__", "c": "x", "d": "y"}
