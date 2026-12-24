@@ -129,7 +129,7 @@ class WorkflowCatalogPreview:
         }
 
 
-def build_workflow_form_view(
+def build_workflow_form_view(  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     workflow: Mapping[str, Any],
     ui_state: Mapping[str, Any],
     workflow_path: str | PathLike[str],

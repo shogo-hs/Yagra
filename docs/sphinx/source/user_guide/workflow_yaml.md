@@ -268,9 +268,9 @@ Handler for `process_item`:
 
 ```python
 def process_handler(state: dict) -> dict:
-    item = state["item"]   # Single item from the fan-out
+    item = state["item"]  # Single item from the fan-out
     result = do_work(item)
-    return {"results": [result]}   # Appended to state["results"] via reducer: add
+    return {"results": [result]}  # Appended to state["results"] via reducer: add
 ```
 
 ## Start and End Points
@@ -344,7 +344,11 @@ interrupt_after:
 from yagra import Yagra
 
 app = Yagra(registry=registry, checkpointer=checkpointer)
-app.run(workflow_path="workflow.yaml", state={"query": "hello"}, config={"configurable": {"thread_id": "1"}})
+app.run(
+    workflow_path="workflow.yaml",
+    state={"query": "hello"},
+    config={"configurable": {"thread_id": "1"}},
+)
 
 # --- human reviews state here ---
 

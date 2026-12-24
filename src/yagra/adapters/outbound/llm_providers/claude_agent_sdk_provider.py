@@ -145,7 +145,7 @@ class ClaudeAgentSDKProvider(LLMProviderPort):
             result = _run_async(_invoke())
         except LLMProviderCallError:
             raise
-        except Exception as exc:  # noqa: BLE001 - SDK 例外はここで変換
+        except Exception as exc:  # SDK 例外はここで変換
             raise LLMProviderCallError(f"Claude Agent SDK call failed: {exc}") from exc
         return cast("dict[str, Any]", result)
 

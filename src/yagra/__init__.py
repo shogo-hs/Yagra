@@ -86,13 +86,13 @@ class Yagra:
         Returns:
             `Yagra` instance containing the compiled graph.
         """
-        from yagra.application.use_cases.trace_collector import TraceCollector  # noqa: PLC0415
+        from yagra.application.use_cases.trace_collector import TraceCollector
 
         normalized_registry = _normalize_registry(registry)
         trace_collector: TraceCollector | None = None
         if observability:
             from yagra.application.use_cases.workflow_loader import (
-                load_graph_spec_from_workflow,  # noqa: PLC0415
+                load_graph_spec_from_workflow,
             )
 
             spec = load_graph_spec_from_workflow(
@@ -179,15 +179,15 @@ class Yagra:
             self._last_trace = run_trace
 
             if trace:
-                from yagra.adapters.outbound.local_trace_sink import LocalTraceSink  # noqa: PLC0415
+                from yagra.adapters.outbound.local_trace_sink import LocalTraceSink
 
                 sink = LocalTraceSink(
                     base_dir=Path(trace_dir) if trace_dir else Path(".yagra/traces"),
                 )
                 trace_path = sink.write(run_trace)
-                import warnings  # noqa: PLC0415
+                import warnings
 
-                warnings.warn(  # noqa: B028
+                warnings.warn(
                     f"[yagra] trace written to: {trace_path}",
                     stacklevel=1,
                 )
@@ -235,7 +235,7 @@ class Yagra:
         return dict(result)
 
 
-def main() -> None:
+def main() -> None:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """CLI entry point for Yagra."""
     parser = _build_cli_parser()
     args = parser.parse_args()
@@ -292,7 +292,7 @@ def _normalize_registry(registry: NodeRegistryPort | Mapping[str, NodeHandler]) 
     raise TypeError("registry must be NodeRegistryPort or mapping[str, NodeHandler]")
 
 
-def _run_init_command(args: argparse.Namespace) -> int:
+def _run_init_command(args: argparse.Namespace) -> int:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """Executes the `init` subcommand.
 
     Args:
@@ -869,7 +869,7 @@ def _run_analyze_command(args: argparse.Namespace) -> int:
     Returns:
         Exit code. 0 on success, 1 if no traces found.
     """
-    from yagra.application.use_cases.trace_aggregator import (  # noqa: PLC0415
+    from yagra.application.use_cases.trace_aggregator import (
         aggregate_traces,
         load_traces,
     )
@@ -1054,10 +1054,10 @@ def _run_golden_save_command(args: argparse.Namespace) -> int:
         Exit code. 0 on success, 1 on failure.
     """
     from yagra.adapters.outbound.local_golden_case_store import (
-        LocalGoldenCaseStore,  # noqa: PLC0415
+        LocalGoldenCaseStore,
     )
-    from yagra.application.use_cases.golden_case_manager import GoldenCaseManager  # noqa: PLC0415
-    from yagra.domain.entities.trace import WorkflowRunTrace  # noqa: PLC0415
+    from yagra.application.use_cases.golden_case_manager import GoldenCaseManager
+    from yagra.domain.entities.trace import WorkflowRunTrace
 
     trace_path = Path(args.trace)
     if not trace_path.exists():
@@ -1114,10 +1114,10 @@ def _run_golden_test_command(args: argparse.Namespace) -> int:
         Exit code. 0 if all tests pass, 1 if any fail or error.
     """
     from yagra.adapters.outbound.local_golden_case_store import (
-        LocalGoldenCaseStore,  # noqa: PLC0415
+        LocalGoldenCaseStore,
     )
-    from yagra.application.use_cases.golden_test_runner import GoldenTestRunner  # noqa: PLC0415
-    from yagra.ports.outbound.golden_case_repository import GoldenCaseNotFoundError  # noqa: PLC0415
+    from yagra.application.use_cases.golden_test_runner import GoldenTestRunner
+    from yagra.ports.outbound.golden_case_repository import GoldenCaseNotFoundError
 
     workflow_path = Path(args.workflow)
     if not workflow_path.exists():
@@ -1209,9 +1209,9 @@ def _run_golden_list_command(args: argparse.Namespace) -> int:
         Exit code. 0 on success.
     """
     from yagra.adapters.outbound.local_golden_case_store import (
-        LocalGoldenCaseStore,  # noqa: PLC0415
+        LocalGoldenCaseStore,
     )
-    from yagra.application.use_cases.golden_case_manager import GoldenCaseManager  # noqa: PLC0415
+    from yagra.application.use_cases.golden_case_manager import GoldenCaseManager
 
     store = LocalGoldenCaseStore(base_dir=Path(args.golden_dir))
     manager = GoldenCaseManager(store)

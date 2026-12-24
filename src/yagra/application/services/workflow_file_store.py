@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -234,7 +233,7 @@ class WorkflowFileStore:
             temp_path = Path(handle.name)
 
         try:
-            os.replace(temp_path, path)
+            temp_path.replace(path)
         except OSError:
             temp_path.unlink(missing_ok=True)
             raise

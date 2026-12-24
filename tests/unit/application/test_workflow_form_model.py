@@ -257,7 +257,7 @@ def test_build_workflow_form_view_nodes_raw_not_list_raises(tmp_path: Path) -> N
     payload = _base_payload()
     payload["nodes"] = "not_a_list"
     workflow_path = _write_workflow(tmp_path / "invalid_nodes.yaml", payload)
-    with pytest.raises(ValueError, match="workflow.nodes must be a list"):
+    with pytest.raises(ValueError, match=r"workflow.nodes must be a list"):
         build_workflow_form_view(workflow=payload, ui_state={}, workflow_path=workflow_path)
 
 
@@ -266,7 +266,7 @@ def test_build_workflow_form_view_edges_raw_not_list_raises(tmp_path: Path) -> N
     payload = _base_payload()
     payload["edges"] = "not_a_list"
     workflow_path = _write_workflow(tmp_path / "invalid_edges.yaml", payload)
-    with pytest.raises(ValueError, match="workflow.edges must be a list"):
+    with pytest.raises(ValueError, match=r"workflow.edges must be a list"):
         build_workflow_form_view(workflow=payload, ui_state={}, workflow_path=workflow_path)
 
 

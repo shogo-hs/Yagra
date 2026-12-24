@@ -16,7 +16,7 @@ For detailed development setup and guidelines, see [CONTRIBUTING.md](https://git
 ```bash
 git clone https://github.com/shogo-hs/Yagra.git
 cd Yagra
-uv sync --dev
+uv sync --dev --all-extras
 ```
 
 ### Run Quality Checks

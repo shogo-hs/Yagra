@@ -14,7 +14,8 @@ Thank you for your interest in contributing to Yagra! This guide will help you g
 ```bash
 git clone https://github.com/shogo-hs/Yagra.git
 cd Yagra
-uv sync --dev
+uv sync --dev --all-extras
+uv run pre-commit install
 ```
 
 This will install Yagra in editable mode along with all development dependencies.
@@ -61,7 +62,7 @@ Dependency rule: **Outer layers depend on inner layers**, never the reverse.
   - Include `Args`, `Returns`, and `Raises` sections
   - Explain intent, not just what the code does
 - **Formatting**: Use `ruff format` (automatically applied by pre-commit)
-- **Linting**: Use `ruff check` with rules: E4, E7, E9, F, I, UP, B, D
+- **Linting**: Use `ruff check` (rules are listed in `pyproject.toml`; function complexity must stay at 10 or below)
 - **Type Checking**: Use `mypy` with strict configuration
 
 ### Design Principles
@@ -91,8 +92,15 @@ uv run ruff check .
 # Type check
 uv run mypy .
 
-# Run tests
-uv run pytest -q
+# Check layer dependencies
+uv run lint-imports
+
+# Check declared dependencies
+uv run deptry src
+
+# Run tests (Studio UI tests need a browser and run separately)
+uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py
+uv run pytest -q --no-cov tests/integration/test_studio_js_utils.py --browser chromium
 
 # Run all checks (recommended)
 uv run pre-commit run --all-files
@@ -100,10 +108,7 @@ uv run pre-commit run --all-files
 
 ### Pre-commit Hooks
 
-Pre-commit hooks are automatically installed during `uv sync`. They run:
-- `ruff format`
-- `ruff check`
-- `mypy`
+`uv run pre-commit install` sets up the hooks. On commit they run `ruff format`, `ruff check`, `mypy`, `import-linter`, and `deptry`; on push they run the tests.
 
 If pre-commit checks fail, fix the issues and commit again.
 

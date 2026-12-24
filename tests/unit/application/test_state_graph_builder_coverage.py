@@ -227,7 +227,7 @@ def test_build_node_runner_raises_when_handler_returns_non_mapping() -> None:
     """Line 443: GraphBuildError raised when handler returns a non-Mapping value."""
 
     def bad_handler(state: dict[str, Any], params: dict[str, Any]) -> Any:
-        return "this is not a mapping"  # noqa: PGH003
+        return "this is not a mapping"
 
     runner = _build_node_runner(handler=bad_handler, node_params={})
 

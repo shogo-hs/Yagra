@@ -5,17 +5,18 @@ description = "Declarative LangGraph Builder powered by YAML"
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [{ name = "Shogo Hasegawa" }]
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 keywords = ["langgraph", "yaml", "workflow", "agent", "llm"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
+    "langchain-core>=1.2.12",
     "langgraph>=1.0.8",
     "litellm>=1.57.10",
     "pydantic>=2.12.5",
@@ -37,50 +38,81 @@ yagra = "yagra:main"
 Homepage = "https://pypi.org/project/yagra/"
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# パッケージ名がプロジェクト名から作った名前と違っても、uv_build が src/ の下を見つけられるように明示する
+module-name = "yagra"
+
+[tool.uv]
+# 手元の uv が古すぎると uv.lock の形が変わるので、下限を決める（0.10.7 で確かめた）
+required-version = ">=0.10.7"
 
 [dependency-groups]
 dev = [
-    "furo>=2025.12.19",
-    "mypy>=1.19.1",
-    "myst-parser>=5.0.0",
-    "pre-commit>=4.5.1",
-    "pytest>=9.0.2",
-    "pytest-cov>=7.0.0",
-    "ruff>=0.15.1",
-    "sphinx-intl>=2.3.2",
-    "sphinx>=9.1.0",
-    "types-pyyaml>=6.0.12.20250915",
-    "pytest-playwright>=0.7.2",
+  "deptry>=0.25",
+  "furo>=2025.12.19",
+  "import-linter>=2.15",
+  "mutmut>=3.9.0",
+  "mypy>=2.4",
+  "myst-parser>=5.0.0",
+  "pre-commit>=4.7",
+  "pytest>=9.2",
+  "pytest-cov>=7.1",
+  "pytest-playwright>=0.7.2",
+  "ruff>=0.17",
+  "sphinx>=9.1.0",
+  "sphinx-intl>=2.3.2",
+  "types-pyyaml>=6.0.12.20250915",
 ]
 
 [tool.ruff]
 line-length = 100
+# 過去の作業の記録は整形しない（ruff format は Markdown のコードも直す）
+extend-exclude = ["tasks/", "docs/task-designs/", "docs/superpowers/"]
 
 [tool.ruff.format]
 docstring-code-format = true
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "UP", "B", "D"]
-ignore = ["D203", "D213", "D400", "D401", "D415"]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "C90", "D", "S", "SIM", "C4", "RUF", "PTH"]
+ignore = [
+  # パッケージ（__init__.py）と __init__ メソッドには docstring を求めない
+  "D104", "D107",
+  # Google style と日本語 docstring の運用に合わない規則
+  "D203", "D213", "D400", "D401", "D415",
+  # 全角括弧などを「紛らわしい文字」として誤検知する（日本語 docstring 前提では除外）
+  "RUF001", "RUF002", "RUF003",
+]
+
+[tool.ruff.lint.mccabe]
+# 分岐の多い関数を CI で止める（テンプレート ADR 0007）。上げるときは理由を ADR に残す
+max-complexity = 10
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["D100", "D101", "D102", "D103", "D104"]
+# SIM117: 途中にコメントのある with の入れ子は、そのまま残す
+# S108・S110・S310・S603・S607: テストが自分で作ったサーバー・コマンド・仮のパスだけを扱う
+"tests/**/*.py" = ["D100", "D101", "D102", "D103", "D104", "S101", "S108", "S110", "S310", "S603", "S607", "SIM117"]
 
 [tool.mypy]
 python_version = "3.12"
+mypy_path = "src"
+explicit_package_bases = true
 warn_unused_configs = true
 warn_return_any = true
 warn_unused_ignores = true
-no_implicit_optional = true
 check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+strict_equality = true
 show_error_codes = true
 pretty = true
-exclude = ["examples/"]
+# mutmut の作業用コピー（変異を入れたコード）は型を検査しない
+exclude = ["^mutants/", "^examples/"]
 
 [[tool.mypy.overrides]]
 module = ["mcp", "mcp.*"]
@@ -90,7 +122,49 @@ ignore_missing_imports = true
 module = ["claude_agent_sdk", "claude_agent_sdk.*"]
 ignore_missing_imports = true
 
-[tool.pytest.ini_options]
-minversion = "8.0"
-addopts = "-ra --strict-markers --strict-config"
+[tool.pytest]
+minversion = "9.2"
+strict = true
+addopts = ["-ra", "--cov", "--cov-report=term-missing"]
 testpaths = ["tests"]
+
+[tool.mutmut]
+# テスト全体が確かめていない振る舞いを、コードをわざと壊して見つける（テンプレート ADR 0010）
+source_paths = ["src/"]
+# mutmut は mutants/ にコピーを作ってそこでテストを流す。tests/tools が import する tools/ も要る
+also_copy = ["tools/", "examples/"]
+# 変異を入れたコードではカバレッジの門（80%）を通らないので、mutmut の中では測らない
+# 画面のテスト（ブラウザが要る）と、`uv run yagra` を別のプロセスで呼ぶテスト（コピーの中では動かない）は流さない
+pytest_add_cli_args = [
+  "--no-cov",
+  "--ignore=tests/integration/test_studio_js_utils.py",
+  "--ignore=tests/integration/test_yagra_init_command.py",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+fail_under = 80
+
+[tool.importlinter]
+root_package = "yagra"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Hexagonal layers: adapters -> application -> ports -> domain"
+type = "layers"
+containers = ["yagra"]
+layers = ["adapters", "application", "ports", "domain"]
+# 既にある違反。Yagra 本体の作り直しが要るので別に扱う（ADR 0003）
+ignored_imports = [
+  "yagra.application.use_cases.golden_test_runner -> yagra",
+  "yagra.application.use_cases.golden_test_runner -> yagra.adapters.outbound",
+]
+
+[[tool.importlinter.contracts]]
+name = "domain / ports do not depend on external technology"
+type = "forbidden"
+source_modules = ["yagra.domain", "yagra.ports"]
+forbidden_modules = ["fastapi", "sqlalchemy", "httpx", "requests", "boto3"]

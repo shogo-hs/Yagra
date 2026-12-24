@@ -1,9 +1,21 @@
 minimum_pre_commit_version: "3.7.0"
 default_install_hook_types: [pre-commit, pre-push]
+# 同梱している外部の JS と、sphinx-intl が書き出す翻訳ファイルは直さない
+exclude: ^(src/yagra/web_assets/vendor/|docs/sphinx/source/locale/)
 
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-toml
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.10.0
+    rev: 0.13.7
     hooks:
       - id: uv-lock
 
@@ -27,6 +39,18 @@ repos:
         language: system
         pass_filenames: false
 
+      - id: import-linter
+        name: import-linter
+        entry: uv run lint-imports
+        language: system
+        pass_filenames: false
+
+      - id: deptry
+        name: deptry
+        entry: uv run deptry src
+        language: system
+        pass_filenames: false
+
       - id: pytest
         name: pytest (unit + integration)
         entry: uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py
@@ -35,8 +59,8 @@ repos:
         stages: [pre-push]
 
       - id: pytest-playwright
-        name: pytest (Playwright JS utils)
-        entry: uv run pytest -q tests/integration/test_studio_js_utils.py --browser chromium
+        name: pytest (Studio の画面)
+        entry: uv run pytest -q --no-cov tests/integration/test_studio_js_utils.py --browser chromium
         language: system
         pass_filenames: false
         stages: [pre-push]

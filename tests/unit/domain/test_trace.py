@@ -19,13 +19,13 @@ from yagra.domain.entities.trace import (
 
 class TestNodeStatus:
     def test_success_value(self) -> None:
-        assert NodeStatus.SUCCESS == "success"
+        assert NodeStatus.SUCCESS.value == "success"
 
     def test_error_value(self) -> None:
-        assert NodeStatus.ERROR == "error"
+        assert NodeStatus.ERROR.value == "error"
 
     def test_skipped_value(self) -> None:
-        assert NodeStatus.SKIPPED == "skipped"
+        assert NodeStatus.SKIPPED.value == "skipped"
 
 
 class TestLLMCallTrace:

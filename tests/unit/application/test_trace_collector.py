@@ -114,7 +114,7 @@ class TestTraceContext:
 
 class TestTraceCollector:
     def _make_collector(self, **kwargs: Any) -> TraceCollector:
-        defaults = {
+        defaults: dict[str, Any] = {
             "workflow_name": "test_workflow",
             "workflow_version": "1.0",
         }

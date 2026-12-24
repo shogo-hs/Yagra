@@ -31,20 +31,20 @@ def _make_spec(overrides: dict) -> GraphSpec:
     return GraphSpec.model_validate(base)
 
 
-def test_explain_entry_and_exit():
+def test_explain_entry_and_exit() -> None:
     spec = _make_spec({})
     result = explain_workflow(spec)
     assert result["entry_point"] == "node_a"
     assert result["exit_points"] == ["node_a"]
 
 
-def test_explain_required_handlers():
+def test_explain_required_handlers() -> None:
     spec = _make_spec({})
     result = explain_workflow(spec)
     assert "llm" in result["required_handlers"]
 
 
-def test_explain_variable_flow_extracts_prompt_vars():
+def test_explain_variable_flow_extracts_prompt_vars() -> None:
     spec = _make_spec(
         {
             "nodes": [
@@ -65,7 +65,7 @@ def test_explain_variable_flow_extracts_prompt_vars():
     assert "translation" in result["variable_flow"]["node_a"]["outputs"]
 
 
-def test_explain_conditional_node_has_next_in_outputs():
+def test_explain_conditional_node_has_next_in_outputs() -> None:
     spec = GraphSpec.model_validate(
         {
             "version": "1",
@@ -98,7 +98,7 @@ def test_explain_conditional_node_has_next_in_outputs():
     assert "__next__" in result["variable_flow"]["classify"]["outputs"]
 
 
-def test_explain_execution_paths_linear():
+def test_explain_execution_paths_linear() -> None:
     spec = GraphSpec.model_validate(
         {
             "version": "1",
@@ -115,7 +115,7 @@ def test_explain_execution_paths_linear():
     assert result["execution_paths"] == [["a", "b"]]
 
 
-def test_explain_execution_paths_branch():
+def test_explain_execution_paths_branch() -> None:
     spec = GraphSpec.model_validate(
         {
             "version": "1",

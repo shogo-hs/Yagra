@@ -653,12 +653,14 @@ class TestGoldenTestCommand:
         )
 
         # Mock run_all to return empty list
-        with patch(
-            "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
-            return_value=[],
+        with (
+            patch(
+                "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
+                return_value=[],
+            ),
+            pytest.raises(SystemExit) as exc,
         ):
-            with pytest.raises(SystemExit) as exc:
-                main()
+            main()
 
         assert exc.value.code == 1
         captured = capsys.readouterr()
@@ -710,12 +712,14 @@ class TestGoldenTestCommand:
             ],
         )
 
-        with patch(
-            "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
-            return_value=[mock_result],
+        with (
+            patch(
+                "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
+                return_value=[mock_result],
+            ),
+            pytest.raises(SystemExit) as exc,
         ):
-            with pytest.raises(SystemExit) as exc:
-                main()
+            main()
 
         assert exc.value.code == 0
         captured = capsys.readouterr()
@@ -774,12 +778,14 @@ class TestGoldenTestCommand:
             ],
         )
 
-        with patch(
-            "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
-            return_value=[mock_result],
+        with (
+            patch(
+                "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
+                return_value=[mock_result],
+            ),
+            pytest.raises(SystemExit) as exc,
         ):
-            with pytest.raises(SystemExit) as exc:
-                main()
+            main()
 
         assert exc.value.code == 1
         captured = capsys.readouterr()
@@ -827,12 +833,14 @@ class TestGoldenTestCommand:
             ],
         )
 
-        with patch(
-            "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
-            return_value=[mock_result],
+        with (
+            patch(
+                "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
+                return_value=[mock_result],
+            ),
+            pytest.raises(SystemExit) as exc,
         ):
-            with pytest.raises(SystemExit) as exc:
-                main()
+            main()
 
         assert exc.value.code == 0
         captured = capsys.readouterr()
@@ -891,9 +899,9 @@ class TestGoldenTestCommand:
                 "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run",
                 return_value=mock_result,
             ),
+            pytest.raises(SystemExit) as exc,
         ):
-            with pytest.raises(SystemExit) as exc:
-                main()
+            main()
 
         assert exc.value.code == 0
         captured = capsys.readouterr()
@@ -923,12 +931,14 @@ class TestGoldenTestCommand:
             ],
         )
 
-        with patch(
-            "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
-            side_effect=RuntimeError("workflow build failed"),
+        with (
+            patch(
+                "yagra.application.use_cases.golden_test_runner.GoldenTestRunner.run_all",
+                side_effect=RuntimeError("workflow build failed"),
+            ),
+            pytest.raises(SystemExit) as exc,
         ):
-            with pytest.raises(SystemExit) as exc:
-                main()
+            main()
 
         assert exc.value.code == 1
         captured = capsys.readouterr()

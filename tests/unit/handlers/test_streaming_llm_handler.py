@@ -1,6 +1,7 @@
 """Unit tests for streaming LLM handler."""
 
 from collections.abc import Generator
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -438,7 +439,7 @@ class _IterableWithUsage:
         self._chunks = chunks
         self.usage = usage
 
-    def __iter__(self):  # noqa: ANN201
+    def __iter__(self) -> Any:
         return iter(self._chunks)
 
 

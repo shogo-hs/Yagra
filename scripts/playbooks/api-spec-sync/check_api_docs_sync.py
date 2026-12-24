@@ -24,8 +24,8 @@ def run_git(args: list[str]) -> str:
     Raises:
         RuntimeError: コマンド実行が失敗した場合。
     """
-    result = subprocess.run(
-        ["git", *args],
+    result = subprocess.run(  # noqa: S603 - 引数は固定の git コマンドだけ
+        ["git", *args],  # noqa: S607
         capture_output=True,
         text=True,
         check=False,
@@ -44,8 +44,8 @@ def has_ref(ref: str) -> bool:
     Returns:
         ref が存在する場合は `True`、存在しない場合は `False`。
     """
-    result = subprocess.run(
-        ["git", "rev-parse", "--verify", "--quiet", ref],
+    result = subprocess.run(  # noqa: S603 - 引数は固定の git コマンドだけ
+        ["git", "rev-parse", "--verify", "--quiet", ref],  # noqa: S607
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -150,7 +150,7 @@ def collect_changed_files(base_ref: str) -> list[str]:
     return sorted(changed)
 
 
-def main() -> int:
+def main() -> int:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """API ドキュメント同期チェックを実行する。
 
     Returns:

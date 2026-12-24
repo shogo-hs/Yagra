@@ -68,10 +68,10 @@ def _make_golden_case(**overrides: Any) -> dict[str, Any]:
 
 class TestComparisonStrategy:
     def test_enum_values(self) -> None:
-        assert ComparisonStrategy.EXACT == "exact"
-        assert ComparisonStrategy.STRUCTURAL == "structural"
-        assert ComparisonStrategy.SKIP == "skip"
-        assert ComparisonStrategy.AUTO == "auto"
+        assert ComparisonStrategy.EXACT.value == "exact"
+        assert ComparisonStrategy.STRUCTURAL.value == "structural"
+        assert ComparisonStrategy.SKIP.value == "skip"
+        assert ComparisonStrategy.AUTO.value == "auto"
 
     def test_from_string(self) -> None:
         assert ComparisonStrategy("exact") == ComparisonStrategy.EXACT

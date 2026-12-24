@@ -82,10 +82,7 @@ def make_researcher_handler(llm_handler):  # type: ignore[no-untyped-def]
         first_line = (
             research_result.strip().splitlines()[0].strip().lower() if research_result else "done"
         )
-        if first_line == "retry":
-            next_node = "retry"
-        else:
-            next_node = "done"
+        next_node = "retry" if first_line == "retry" else "done"
 
         return {**result, "__next__": next_node}
 

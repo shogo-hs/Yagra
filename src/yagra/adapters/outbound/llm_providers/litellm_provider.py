@@ -87,7 +87,7 @@ class LiteLLMProvider(LLMProviderPort):
                 timeout=timeout,
                 **call_kwargs,
             )
-        except Exception as exc:  # noqa: BLE001 - 外部 SDK は広く捕捉して境界で変換
+        except Exception as exc:  # 外部 SDK は広く捕捉して境界で変換
             raise LLMProviderCallError(f"litellm.completion failed: {exc}") from exc
 
         if not response.choices:
@@ -147,7 +147,7 @@ class LiteLLMProvider(LLMProviderPort):
                 timeout=timeout,
                 **kwargs,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # 外部 SDK は広く捕捉して境界で変換
             raise LLMProviderCallError(f"litellm.completion failed: {exc}") from exc
 
         if not response.choices:
@@ -206,7 +206,7 @@ class LiteLLMProvider(LLMProviderPort):
                 timeout=timeout,
                 **call_kwargs,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise LLMProviderCallError(f"litellm.completion (stream) failed: {exc}") from exc
 
         yield from _iterate_stream(response)
@@ -274,7 +274,7 @@ def _dump_response(response: Any) -> dict[str, Any] | None:
     if callable(dumper):
         try:
             dumped = dumper()
-        except Exception:  # noqa: BLE001 - dump は observability 用途で best-effort
+        except Exception:  # dump は observability 用途で best-effort
             return None
         if isinstance(dumped, dict):
             return dumped

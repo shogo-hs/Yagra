@@ -83,10 +83,12 @@ Define any Pydantic model to fit your extraction needs:
 ```python
 from pydantic import BaseModel
 
+
 class ArticleSummary(BaseModel):
     title: str
     key_points: list[str]
     sentiment: str
+
 
 handler = create_structured_llm_handler(schema=ArticleSummary)
 ```

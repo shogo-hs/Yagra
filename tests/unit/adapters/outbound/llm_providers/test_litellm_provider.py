@@ -101,7 +101,7 @@ class TestLiteLLMProviderErrors:
             from yagra.ports.outbound.llm_provider import LLMProviderCallError
 
             provider = LiteLLMProvider()
-            with pytest.raises(LLMProviderCallError, match="litellm.completion failed"):
+            with pytest.raises(LLMProviderCallError, match=r"litellm.completion failed"):
                 provider.complete_structured(
                     system_prompt="s",
                     user_prompt="u",
@@ -326,7 +326,7 @@ class TestLiteLLMProviderComplete:
             from yagra.adapters.outbound.llm_providers.litellm_provider import LiteLLMProvider
             from yagra.ports.outbound.llm_provider import LLMProviderCallError
 
-            with pytest.raises(LLMProviderCallError, match="litellm.completion failed"):
+            with pytest.raises(LLMProviderCallError, match=r"litellm.completion failed"):
                 LiteLLMProvider().complete(
                     system_prompt="s",
                     user_prompt="u",
@@ -415,7 +415,7 @@ class TestLiteLLMProviderCompleteStreaming:
             from yagra.adapters.outbound.llm_providers.litellm_provider import LiteLLMProvider
             from yagra.ports.outbound.llm_provider import LLMProviderCallError
 
-            with pytest.raises(LLMProviderCallError, match="stream.*failed"):
+            with pytest.raises(LLMProviderCallError, match=r"stream.*failed"):
                 list(
                     LiteLLMProvider().complete_streaming(
                         system_prompt="s",

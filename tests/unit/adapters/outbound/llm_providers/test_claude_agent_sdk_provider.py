@@ -38,7 +38,7 @@ def _install_fake_sdk(
 
     outputs = list(structured_outputs or [])
 
-    async def query(*, prompt: str, options: Any) -> Any:  # noqa: ARG001
+    async def query(*, prompt: str, options: Any) -> Any:
         for item in outputs:
             if result_has_structured:
                 yield ResultMessage(structured_output=item)

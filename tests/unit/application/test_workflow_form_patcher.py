@@ -152,14 +152,14 @@ def test_apply_form_edits_rejects_duplicate_create_and_invalid_rewire() -> None:
 def test_apply_form_edits_rejects_nodes_not_list() -> None:
     workflow = _base_payload()
     workflow["nodes"] = "not a list"
-    with pytest.raises(ValueError, match="workflow.nodes must be a list"):
+    with pytest.raises(ValueError, match=r"workflow.nodes must be a list"):
         apply_form_edits(workflow=workflow)
 
 
 def test_apply_form_edits_rejects_edges_not_list() -> None:
     workflow = _base_payload()
     workflow["edges"] = {"bad": "value"}
-    with pytest.raises(ValueError, match="workflow.edges must be a list"):
+    with pytest.raises(ValueError, match=r"workflow.edges must be a list"):
         apply_form_edits(workflow=workflow)
 
 
@@ -247,7 +247,7 @@ def test_apply_form_edits_node_edit_node_payload_not_mapping() -> None:
                 return self._id
             raise KeyError(key)
 
-        def __iter__(self):
+        def __iter__(self) -> Any:
             yield "id"
 
         def __len__(self) -> int:

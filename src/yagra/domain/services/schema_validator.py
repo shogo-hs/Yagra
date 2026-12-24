@@ -34,7 +34,7 @@ def _fuzzy_candidates(target: str, candidates: set[str]) -> list[str]:
     return difflib.get_close_matches(target, candidates, n=3, cutoff=0.6)
 
 
-def collect_graph_structure_issues(spec: GraphSpec) -> list[GraphStructureIssue]:
+def collect_graph_structure_issues(spec: GraphSpec) -> list[GraphStructureIssue]:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """Collect reference integrity and uniqueness violations in a GraphSpec.
 
     Args:

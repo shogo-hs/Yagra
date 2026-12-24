@@ -574,9 +574,9 @@ def test_load_validated_graph_spec_raises_when_payload_is_none_unexpectedly(
             "yagra.application.use_cases.workflow_validation_reporter._load_yaml_mapping_for_ui",
             return_value=None,
         ),
+        pytest.raises(WorkflowValidationFailedError) as exc_info,
     ):
-        with pytest.raises(WorkflowValidationFailedError) as exc_info:
-            load_validated_graph_spec(workflow_path)
+        load_validated_graph_spec(workflow_path)
 
     report = exc_info.value.report
     assert not report.is_valid
@@ -609,7 +609,7 @@ def test_validate_workflow_for_ui_returns_early_on_yaml_load_failure(tmp_path: P
         issues=[WorkflowValidationIssue(code="schema_error", message="injected failure")]
     )
 
-    def _fake_load(path, report):
+    def _fake_load(path: Any, report: Any) -> None:
         # Populate the report and return None (simulating load failure)
         report.issues.extend(pre_populated_report.issues)
         return None

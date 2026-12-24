@@ -134,9 +134,11 @@ Use `create_structured_llm_handler()` to get type-safe Pydantic model instances 
 from pydantic import BaseModel
 from yagra.handlers import create_structured_llm_handler
 
+
 class PersonInfo(BaseModel):
     name: str
     age: int
+
 
 handler = create_structured_llm_handler(schema=PersonInfo)
 registry = {"structured_llm": handler}

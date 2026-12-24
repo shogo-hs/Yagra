@@ -39,7 +39,7 @@ def test_subgraph_node_missing_workflow_ref_raises() -> None:
     spec = _make_spec(payload)
     registry = InMemoryNodeRegistry({})
 
-    with pytest.raises(GraphBuildError, match="requires params.workflow_ref"):
+    with pytest.raises(GraphBuildError, match=r"requires params.workflow_ref"):
         build_state_graph(spec, registry, workflow_path="/some/path/workflow.yaml")
 
 

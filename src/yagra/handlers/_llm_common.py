@@ -161,7 +161,7 @@ def report_completion_usage(
     if usage is None:
         return
     from yagra.application.use_cases.trace_collector import (
-        TraceContext,  # noqa: PLC0415
+        TraceContext,
     )
 
     ctx = TraceContext.current()
@@ -196,7 +196,7 @@ def report_streaming_usage(
         if usage is None:
             return
         from yagra.application.use_cases.trace_collector import (
-            TraceContext,  # noqa: PLC0415
+            TraceContext,
         )
 
         ctx = TraceContext.current()
@@ -208,7 +208,7 @@ def report_streaming_usage(
                 completion_tokens=usage.completion_tokens,
                 total_tokens=usage.total_tokens,
             )
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: S110
         pass  # token reporting is best-effort; never break the stream
 
 
@@ -331,7 +331,7 @@ def llm_retry_loop[T](
                 time.sleep(2**attempt)
                 continue
             break
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             last_error = e
             if attempt < effective_retry - 1:
                 time.sleep(2**attempt)

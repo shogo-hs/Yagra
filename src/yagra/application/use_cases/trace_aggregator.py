@@ -11,7 +11,7 @@ import math
 import statistics
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 
 @dataclass(frozen=True)
@@ -106,8 +106,7 @@ class AggregatedSummary:
         # asdict handles nested dataclasses automatically.
         # Ensure float values are JSON-safe (no NaN/Inf).
         sanitized = _sanitize_for_json(result)
-        assert isinstance(sanitized, dict)  # guaranteed by asdict returning dict
-        return sanitized
+        return cast(dict[str, Any], sanitized)  # asdict always returns a dict
 
 
 def _sanitize_for_json(obj: Any) -> Any:
@@ -156,10 +155,7 @@ def load_traces(
     if not trace_path.exists():
         return []
 
-    if workflow_name is not None:
-        pattern = f"{workflow_name}/*.json"
-    else:
-        pattern = "**/*.json"
+    pattern = f"{workflow_name}/*.json" if workflow_name is not None else "**/*.json"
 
     traces: list[dict[str, Any]] = []
     for json_file in trace_path.glob(pattern):

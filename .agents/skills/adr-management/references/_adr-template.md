@@ -3,7 +3,7 @@
 最終更新: <YYYY-MM-DD>
 - ステータス: <提案(proposed) / 承認済み(accepted) / 却下(rejected) / 置換済み(superseded)>
 - 決定者: <名前 or チーム>
-- 関連: <Issue/PR/設計書/関連ADR>
+- 関連: <Issue/PR/関連ADR>
 
 ## 1. 文脈
 

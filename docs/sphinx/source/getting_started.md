@@ -111,6 +111,7 @@ If you prefer to understand each component, follow this step-by-step guide.
 # my_workflow.py
 from typing import TypedDict
 
+
 class AgentState(TypedDict, total=False):
     query: str
     intent: str

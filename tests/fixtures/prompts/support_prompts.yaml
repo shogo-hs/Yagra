@@ -9,4 +9,3 @@ evaluator:
 finish:
   system: "You are finisher."
   user: "Summarize final answer."
-

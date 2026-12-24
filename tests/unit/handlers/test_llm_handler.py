@@ -674,47 +674,47 @@ class TestLLMHandlerCallErrors:
         is retried ``effective_retry`` times before finally surfacing as
         :class:`LLMHandlerCallError`.
         """
-        with patch(
-            "yagra.adapters.outbound.llm_providers.litellm_provider.litellm"
-        ) as mock_litellm:
-            with patch("yagra.handlers._llm_common.time.sleep"):
-                handler = create_llm_handler(retry=3, timeout=10)
+        with (
+            patch("yagra.adapters.outbound.llm_providers.litellm_provider.litellm") as mock_litellm,
+            patch("yagra.handlers._llm_common.time.sleep"),
+        ):
+            handler = create_llm_handler(retry=3, timeout=10)
 
-                mock_response = MagicMock()
-                mock_response.choices = []  # empty choices -> LLMProviderCallError
-                mock_litellm.completion.return_value = mock_response
+            mock_response = MagicMock()
+            mock_response.choices = []  # empty choices -> LLMProviderCallError
+            mock_litellm.completion.return_value = mock_response
 
-                state = {"query": "test"}
-                params = {
-                    "prompt": {"system": "Test", "user": "{query}"},
-                    "model": {"provider": "openai", "name": "gpt-4"},
-                }
+            state = {"query": "test"}
+            params = {
+                "prompt": {"system": "Test", "user": "{query}"},
+                "model": {"provider": "openai", "name": "gpt-4"},
+            }
 
-                with pytest.raises(LLMHandlerCallError):
-                    handler(state, params)
+            with pytest.raises(LLMHandlerCallError):
+                handler(state, params)
 
-                # Port-level call errors retry up to retry= count
-                assert mock_litellm.completion.call_count == 3
+            # Port-level call errors retry up to retry= count
+            assert mock_litellm.completion.call_count == 3
 
     def test_handler_api_error_retried_and_finally_fails(self) -> None:
         """Confirms that API call failures are retried and finally raise LLMHandlerCallError."""
-        with patch(
-            "yagra.adapters.outbound.llm_providers.litellm_provider.litellm"
-        ) as mock_litellm:
-            with patch("yagra.handlers._llm_common.time.sleep"):
-                handler = create_llm_handler(retry=2, timeout=10)
+        with (
+            patch("yagra.adapters.outbound.llm_providers.litellm_provider.litellm") as mock_litellm,
+            patch("yagra.handlers._llm_common.time.sleep"),
+        ):
+            handler = create_llm_handler(retry=2, timeout=10)
 
-                mock_litellm.completion.side_effect = RuntimeError("api error")
+            mock_litellm.completion.side_effect = RuntimeError("api error")
 
-                state = {"query": "test"}
-                params = {
-                    "prompt": {"system": "Test", "user": "{query}"},
-                    "model": {"provider": "openai", "name": "gpt-4"},
-                    "output_key": "output",
-                }
+            state = {"query": "test"}
+            params = {
+                "prompt": {"system": "Test", "user": "{query}"},
+                "model": {"provider": "openai", "name": "gpt-4"},
+                "output_key": "output",
+            }
 
-                with pytest.raises(LLMHandlerCallError, match="LLM call failed after 2 attempts"):
-                    handler(state, params)
+            with pytest.raises(LLMHandlerCallError, match="LLM call failed after 2 attempts"):
+                handler(state, params)
 
-                # retry=2 so completion is called twice
-                assert mock_litellm.completion.call_count == 2
+            # retry=2 so completion is called twice
+            assert mock_litellm.completion.call_count == 2

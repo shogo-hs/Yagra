@@ -305,7 +305,7 @@ def _collect_changes(before: Any, after: Any, path: Location) -> list[WorkflowCh
         keys = sorted(set(before_mapping) | set(after_mapping), key=lambda item: str(item))
         for key in keys:
             token = _path_token(key)
-            child_path = path + (token,)
+            child_path = (*path, token)
             if key not in before_mapping:
                 changes.append(
                     WorkflowChange(
@@ -339,7 +339,7 @@ def _collect_changes(before: Any, after: Any, path: Location) -> list[WorkflowCh
         changes = []
         max_length = max(len(before), len(after))
         for index in range(max_length):
-            child_path = path + (index,)
+            child_path = (*path, index)
             if index >= len(before):
                 changes.append(
                     WorkflowChange(
