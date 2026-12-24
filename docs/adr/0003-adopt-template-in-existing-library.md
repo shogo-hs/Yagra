@@ -33,6 +33,8 @@
 ## 4. 影響
 
 - テンプレートの更新は `uvx copier update` で取り込める。上の表の箇所は、更新で衝突したら Yagra の側を残す。
+- ビルドは hatchling から uv_build に変わる。wheel に入るファイルは変わらない。sdist からは `tests/`・`docs/`・`examples/` などが無くなり、`src/`・`README.md`・`LICENSE`・`pyproject.toml` だけになる。
+- テストのカバレッジが 80% を下回ると CI が落ちるようになる。
 - 手順書の正本は `.agents/skills/` になり、`.claude/skills/` は symlink になる。テンプレートと役割が重なる `python-uv-ci-setup` は消した。
 
 ## 5. フォローアップ

@@ -60,7 +60,7 @@ Yagra のリリースは 3 箇所の変更履歴を同期する必要がある�
 - `CHANGELOG.md` が正本で日本語、Sphinx と GitHub Release は英語。
 - `pyproject.toml` の `version` は `NEW_VERSION` と完全一致させる。
 - Keep a Changelog のセクション見出し以外は使わない（カスタム見出し禁止）。
-- リリース前に `uv run pre-commit run --all-files` と `uv run pytest` が全てパスすることを確認する。
+- リリース前に `uv run pre-commit run --all-files` と、AGENTS.md の決まりどおりに分けて流すテストが全てパスすることを確認する。
 - 破壊的変更がある場合は MAJOR バンプを強制する。
 
 ## 参照

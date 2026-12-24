@@ -16,7 +16,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "langchain-core>=1.2.12",
+    "langchain-core>=1.0.0",
     "langgraph>=1.0.8",
     "litellm>=1.57.10",
     "pydantic>=2.12.5",

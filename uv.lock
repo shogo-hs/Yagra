@@ -3322,7 +3322,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "claude-agent-sdk", marker = "extra == 'judge'", specifier = ">=0.1.0" },
-    { name = "langchain-core", specifier = ">=1.2.12" },
+    { name = "langchain-core", specifier = ">=1.0.0" },
     { name = "langgraph", specifier = ">=1.0.8" },
     { name = "litellm", specifier = ">=1.57.10" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.26.0" },

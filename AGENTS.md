@@ -32,7 +32,7 @@ Yagra は、LangGraph の `StateGraph` を YAML から組み立て、コーデ�
 
 ## テンプレートとの関係
 
-- このリポジトリは python-project-template から copier で作った。`AGENTS.md`・`.agents/skills/`・`tools/`・`pyproject.toml`・pre-commit と CI の設定はテンプレートに追従する。テンプレートの決まりを外すときは ADR を足す（`docs/adr/0002-adopt-template-baseline.md`）。
+- このリポジトリは、開発の途中で python-project-template を copier で取り込んだ（ADR 0003）。`AGENTS.md`・`.agents/skills/`・`tools/`・`pyproject.toml`・pre-commit と CI の設定はテンプレートに追従する。テンプレートの決まりを外すときは ADR を足す（`docs/adr/0002-adopt-template-baseline.md`）。
 - `.copier-answers.yml` は手で書き換えない。テンプレートの更新は template-update の手順書で取り込む。
 
 ## 設計

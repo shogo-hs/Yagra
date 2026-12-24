@@ -14,7 +14,7 @@
 
 - 実行したコマンドと結果を記載する。
 - 例:
-  - `uv run pytest -q`
+  - `uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py`
 
 ## AI実行ログ（AIが作成した場合は必須）
 

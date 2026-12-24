@@ -16,6 +16,7 @@
 
 ### Changed
 - 🔧 **`langchain-core` を直接の依存として宣言**: これまでも `langgraph` 経由で必ず入っており、入るものは変わらない
+- 📦 **ビルドを hatchling から uv_build に変更**: wheel に入るファイルは変わらない。sdist は `src/`・`README.md`・`LICENSE`・`pyproject.toml` だけになり、`tests/`・`docs/`・`examples/` などは入らなくなる
 - 🔄 **Handlers: Port 経由化に伴うエラーメッセージの統一**: `LLM returned empty response` / `LLM returned None content` を `LiteLLMProvider` 由来の `litellm returned empty choices` / `litellm returned None content` に更新。Provider 層由来のエラーは `LLMProviderCallError` として `llm_retry_loop` で retry され、最終的に `LLMHandlerCallError` にラップされる。`structured_llm_handler` は Port 契約上 token usage を返さないため TraceContext への `record_llm_call` 通知は行わない（`complete` / `complete_streaming` のみ継続サポート） (#28)
 - 🔄 **Handlers PARAMS_SCHEMA に `provider` フィールド追加**: `llm` / `structured_llm` / `streaming_llm` の JSON Schema にそれぞれ `provider` プロパティを追加（`enum: ["litellm", "claude_agent_sdk"]`、default `"litellm"`、streaming は `claude_agent_sdk` 非対応のため `enum: ["litellm"]`）。Studio / MCP `list_handlers` / `yagra handlers` から provider 選択肢が発見可能に (#28)
 - 🛡️ **MCP: `apply_update` に `golden_pass_required` オプション追加（デフォルト ON）**: `run_golden_tests` の全件 pass（`passed == total`）を apply の前提条件として要求するゲートを追加。新引数は `golden_pass_required: bool = True` / `last_golden_result: dict | None = None` / `golden_dir: str = ".yagra/golden"` の 3 つ。既存 `run_golden_tests` 結果を `last_golden_result` で渡すと二重実行を回避できる。Phase 4「Approve & Update」の Safe Iteration 思想を API レベルで担保

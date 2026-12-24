@@ -10,6 +10,7 @@ For the canonical changelog (Japanese), see [CHANGELOG.md](https://github.com/sh
 
 ### Changed
 - 🔧 **`langchain-core` is now declared as a direct dependency**: It was already always installed through `langgraph`, so the installed packages do not change
+- 📦 **Build backend switched from hatchling to uv_build**: The files in the wheel do not change. The sdist now contains only `src/`, `README.md`, `LICENSE`, and `pyproject.toml`, and no longer includes `tests/`, `docs/`, or `examples/`
 
 ### Fixed
 - 🐛 **Nodes declaring `fallback` did not proceed correctly on success**: A node with no outgoing edges, or with two or more unconditional edges, routed back to itself until the recursion limit. A node with conditional edges stopped with `unknown conditional route`, a node with a `fan_out` edge ran extra times, and neither reached its fallback node on failure. Such nodes now follow their own edges on success (or end the graph when there are none), and go only to the fallback node on failure (#55)

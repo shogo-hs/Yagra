@@ -26,7 +26,7 @@ description: このプロジェクトの元になった python-project-template 
    - チームのファイル（README・vision.md・`docs/adr/`・`.env.example`・smoke テスト・Issue のテンプレート）は update では扱わない。消してあっても作り直されない。
 
 5. 確かめる。
-   - `uv lock` → `uv sync --locked --dev` → `uv run pre-commit run --all-files` → `uv run pytest -q`。
+   - `uv lock` → `uv sync --locked --dev --all-extras` → `uv run pre-commit run --all-files` → AGENTS.md の決まりどおりに分けて流すテスト。
    - テンプレートの決まりが変わっていたら、`docs/adr/0002-adopt-template-baseline.md` の参照先（テンプレート ADR）を読み、このプロジェクトの ADR で外している決まりとぶつからないかを見る。
 
 6. コミットして PR を出す。

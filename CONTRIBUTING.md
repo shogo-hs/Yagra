@@ -115,17 +115,18 @@ If pre-commit checks fail, fix the issues and commit again.
 ### Testing
 
 ```bash
-# Run all tests
-uv run pytest
+# Run all tests (Studio UI tests need a browser and run separately)
+uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py
+uv run pytest -q --no-cov tests/integration/test_studio_js_utils.py --browser chromium
 
 # Run with coverage
-uv run pytest --cov=yagra --cov-report=html
+uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py --cov-report=html
 
-# Run specific test file
-uv run pytest tests/test_yagra.py
+# Run specific test file (the coverage threshold only applies to the full run)
+uv run pytest --no-cov tests/unit/domain/test_trace.py
 
 # Run with verbose output
-uv run pytest -v
+uv run pytest -v --ignore=tests/integration/test_studio_js_utils.py
 ```
 
 ### Documentation
