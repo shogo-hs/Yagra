@@ -4,13 +4,15 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
 ### Added
 - ✨ **Port/Adapter: `LLMProviderPort` に `complete` / `complete_streaming` を追加**: 既存の `complete_structured` に加え、自由記述の text completion (`complete`) と chunk streaming (`complete_streaming`) を port 契約へ正式化。戻り値は SDK 非依存の `LLMCompletion` / `LLMStreamChunk` / `LLMTokenUsage` dataclass（`yagra/ports/outbound/llm_provider.py`）で統一。`LiteLLMProvider` が両メソッドを実装し、`ClaudeAgentSDKProvider` は subset-only（4-field 構造化エラーで `LLMProviderConfigError` を送出）(#28)
 - ✨ **Handlers: `create_llm_handler` / `create_structured_llm_handler` / `create_streaming_llm_handler` を `LLMProviderPort` 経由に移行**: handlers 層から litellm への直接依存を撤去し、Port 経由の呼び出しへ統一。Judge handler と同じ Hybrid 解決（明示的な `provider` 引数 > `params["provider"]` 文字列 > default `"litellm"`）に対応。未知の provider 名は `{error, message, summary, hint}` の 4-field 構造化 payload を持つ `LLMHandlerConfigError` を送出 (#28)
 - 🧰 **Handler errors モジュール: `yagra.handlers.errors`**: `LLMHandlerError` / `LLMHandlerConfigError` / `LLMHandlerCallError` の正準定義を `yagra/handlers/errors.py` に集約し、`_llm_common` からの循環 import を解消。`yagra.handlers.llm_handler` からの従来 import も re-export でそのまま利用可能（後方互換保証） (#28)
 - 📚 **Example: `examples/self-improve/` walking example 追加**: `generate`（LiteLLM / `openai gpt-4o-mini`）→ `judge`（`claude_agent_sdk` / `sonnet`）の 2 ノード構成で LLM-as-a-Judge の自己改善サイクルを体感できる walking example を新設。inline rubric（`clarity` / `accuracy`、scale 1-5）と `judge` handler の default system prompt（rubric から自動生成）を活用し、judge ノードは `prompts.yaml#judge` の user 定義で `generate` の `output_key: "draft"` を参照。stdout で `judge_result.score._overall` を強調表示。`.github/workflows/validate-example.yml` の glob に合致し自動検証対象 (#24)
 - ✨ **Handler: `create_judge_handler()` 追加**: LLM-as-a-Judge ハンドラを新設。YAML で宣言したルーブリック（criteria + scale + require_reasoning）に対し、入力を構造化スコアと推論コメントに評価する。Built-in handler `judge` として `yagra handlers` / Studio / MCP `list_handlers` から発見可能。デフォルト出力キーは `judge_result`、デフォルトモデルは `sonnet`。複数 criterion 時は score 配列の算術平均を `_overall` として自動算出
-- ✨ **Port/Adapter: `LLMProviderPort` と provider 切り替え機構**: Hexagonal 境界として `yagra/ports/outbound/llm_provider.py` に `LLMProviderPort` Protocol を追加。`yagra/adapters/outbound/llm_providers/` に `LiteLLMProvider`（既存 LiteLLM 経由）と `ClaudeAgentSDKProvider`（Claude サブスクリプション認証ベース、API キー不要）を実装。`resolve_provider(name)` ファクトリ + `create_judge_handler(provider=...)` または YAML `params.provider` の Hybrid 解決をサポート
+- ✨ **Port/Adapter: `LLMProviderPort` と provider 切り替え機構**: Hexagonal 境界として `yagra/ports/outbound/llm_provider.py` に `LLMProviderPort` Protocol を追加。`yagra/adapters/outbound/llm_providers/` に `LiteLLMProvider`（既存 LiteLLM 経由）と `ClaudeAgentSDKProvider`（Claude サブスクリプション認証ベース、API キー不要。利用者の Claude Code の設定・CLAUDE.md・フック・ツール・MCP サーバーは既定で読み込まない）を実装。`resolve_provider(name)` ファクトリ + `create_judge_handler(provider=...)` または YAML `params.provider` の Hybrid 解決をサポート
 - 🧰 **Optional extra: `yagra[judge]`**: `claude-agent-sdk` を任意依存として追加。インストールしていない場合は構造化エラー `claude_agent_sdk_not_installed`（hint 付き）で fail-fast
 - 🔧 **CI: `.github/workflows/validate-example.yml` 追加**: `docs/ci-integration-guide.md` から参照されていた欠落ワークフローを実在化。`pull_request` と `push (main)` で `examples/*/workflow.yaml` 全 6 個を `yagra validate --bundle-root` 付きで継続検証し、サイレント破壊を防止（マッチ 0 時の exit 1 ガード付き）。同一 PR/branch の重複実行は `concurrency` で自動キャンセル
 

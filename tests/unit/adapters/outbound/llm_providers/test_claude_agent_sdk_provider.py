@@ -35,6 +35,7 @@ def _install_fake_sdk(
     class ClaudeAgentOptions:
         def __init__(self, **kwargs: Any) -> None:
             self.kwargs = kwargs
+            fake.last_options = kwargs  # type: ignore[attr-defined]
 
     outputs = list(structured_outputs or [])
 
@@ -76,6 +77,37 @@ class TestClaudeAgentSDKProvider:
         )
 
         assert result == expected
+
+    @pytest.mark.parametrize(
+        ("kwargs", "expected_tools"),
+        [({}, []), ({"tools": ["Read"]}, ["Read"])],
+    )
+    def test_isolates_from_user_environment(
+        self, kwargs: dict[str, Any], expected_tools: list[str]
+    ) -> None:
+        """利用者の設定・ツール・MCP を既定で読み込まず、kwargs で上書きできる."""
+        fake = _install_fake_sdk(structured_outputs=[{"score": 1}])
+
+        from yagra.adapters.outbound.llm_providers.claude_agent_sdk_provider import (
+            ClaudeAgentSDKProvider,
+        )
+
+        ClaudeAgentSDKProvider().complete_structured(
+            system_prompt="s",
+            user_prompt="u",
+            schema={"type": "object"},
+            model="sonnet",
+            **kwargs,
+        )
+
+        assert fake.last_options["setting_sources"] == []
+        assert fake.last_options["strict_mcp_config"] is True
+        assert fake.last_options["tools"] == expected_tools
+        assert fake.last_options["model"] == "sonnet"
+        assert fake.last_options["output_format"] == {
+            "type": "json_schema",
+            "schema": {"type": "object"},
+        }
 
     def test_uses_default_model_when_model_empty(self) -> None:
         """Confirms default_model is used when caller passes empty string."""
