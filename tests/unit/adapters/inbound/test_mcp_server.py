@@ -1702,7 +1702,10 @@ def test_yagra_mcp_command_answers_over_stdio():
     """`yagra mcp` を起動し、初期化と、引数を省いたツールの呼び出しに答えることを確かめる."""
     import subprocess
     import sys
+    import threading
     from importlib.metadata import version
+
+    pytest.importorskip("mcp")
 
     client = {
         "protocolVersion": "2025-06-18",
@@ -1714,15 +1717,24 @@ def test_yagra_mcp_command_answers_over_stdio():
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
         {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_templates"}},
     ]
-    done = subprocess.run(
-        [sys.executable, "-c", "from yagra import main; main()", "mcp"],
-        input="".join(json.dumps(message) + "\n" for message in messages),
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=True,
-    )
-    replies = {reply["id"]: reply["result"] for reply in map(json.loads, done.stdout.splitlines())}
+    command = [sys.executable, "-c", "from yagra import main; main()", "mcp"]
+    with subprocess.Popen(
+        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    ) as process:
+        assert process.stdin is not None
+        assert process.stdout is not None
+        timer = threading.Timer(60, process.kill)
+        timer.start()
+        try:
+            process.stdin.write("".join(json.dumps(message) + "\n" for message in messages))
+            process.stdin.flush()
+            # stdin を閉じると処理中の要求が打ち切られるので、返事を 2 つ読んでから閉じる
+            lines = [process.stdout.readline() for _ in range(2)]
+            process.stdin.close()
+            assert process.wait() == 0
+        finally:
+            timer.cancel()
+    replies = {reply["id"]: reply["result"] for reply in map(json.loads, lines)}
     assert replies[1]["serverInfo"]["name"] == "yagra"
     assert replies[1]["serverInfo"]["version"] == version("yagra")
     assert json.loads(replies[2]["content"][0]["text"])["templates"]
