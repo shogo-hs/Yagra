@@ -103,6 +103,11 @@ class TestClaudeAgentSDKProvider:
         assert fake.last_options["setting_sources"] == []
         assert fake.last_options["strict_mcp_config"] is True
         assert fake.last_options["tools"] == expected_tools
+        assert fake.last_options["model"] == "sonnet"
+        assert fake.last_options["output_format"] == {
+            "type": "json_schema",
+            "schema": {"type": "object"},
+        }
 
     def test_uses_default_model_when_model_empty(self) -> None:
         """Confirms default_model is used when caller passes empty string."""
