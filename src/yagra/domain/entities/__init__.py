@@ -29,7 +29,7 @@ from yagra.domain.entities.trace import (
     WorkflowRunTrace,
 )
 
-__all__ = [
+__all__ = [  # noqa: RUF022 - モジュールごとに並べている
     # comparison
     "ComparisonStrategy",
     "compare_exact",

@@ -1357,15 +1357,17 @@ class TestMcpCommand:
         fake_mcp_server = MagicMock()
         fake_mcp_server.run_mcp_server = MagicMock(return_value=MagicMock())
 
-        with patch.dict(
-            "sys.modules",
-            {
-                "asyncio": fake_asyncio,
-                "yagra.adapters.inbound.mcp_server": fake_mcp_server,
-            },
+        with (
+            patch.dict(
+                "sys.modules",
+                {
+                    "asyncio": fake_asyncio,
+                    "yagra.adapters.inbound.mcp_server": fake_mcp_server,
+                },
+            ),
+            pytest.raises(SystemExit) as exc,
         ):
-            with pytest.raises(SystemExit) as exc:
-                main()
+            main()
 
         assert exc.value.code == 0
         assert called

@@ -55,7 +55,7 @@ def test_fan_out_fan_in_via_langgraph_directly() -> None:
     graph.add_edge("summarize", END)
 
     compiled = graph.compile()
-    result = compiled.invoke({"topics": ["AI", "ML", "DL"], "summaries": []})  # type: ignore[arg-type]
+    result = compiled.invoke({"topics": ["AI", "ML", "DL"], "summaries": []})
 
     assert len(result["summaries"]) == 3
     assert set(result["summaries"]) == {"summary:AI", "summary:ML", "summary:DL"}

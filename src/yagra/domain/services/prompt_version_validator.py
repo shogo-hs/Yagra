@@ -10,9 +10,29 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from yagra.application.services.reference_resolver import PromptVersionInfo
-
 type Location = tuple[str | int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PromptVersionInfo:
+    """Metadata about a resolved prompt reference and its version.
+
+    Collected during reference resolution when a ``prompt_version_collector``
+    is passed to :func:`resolve_workflow_references`.
+
+    Attributes:
+        catalog_path: Resolved absolute path of the prompt catalog file.
+        key_path: Key path within the catalog (e.g. ``"greeting"``), or None.
+        version_requested: Version string from the ``@version`` suffix, or None.
+        version_actual: Value of ``_meta.version`` in the catalog, or None.
+        location: Workflow path where the prompt_ref was found.
+    """
+
+    catalog_path: str
+    key_path: str | None
+    version_requested: str | None
+    version_actual: str | None
+    location: Location
 
 
 @dataclass(frozen=True, slots=True)

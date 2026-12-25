@@ -41,7 +41,7 @@ class GraphBuildError(ValueError):
 class _FanOutWithTarget:
     """Internal holder combining FanOutSpec data with the target node ID."""
 
-    __slots__ = ("target", "items_key", "item_key")
+    __slots__ = ("item_key", "items_key", "target")
 
     def __init__(self, target: str, items_key: str, item_key: str) -> None:
         self.target = target
@@ -98,7 +98,7 @@ def build_state_schema_type(state_schema: dict[str, StateFieldSpec]) -> type:
     return cast(type, td)
 
 
-def build_state_graph(
+def build_state_graph(  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     spec: GraphSpec,
     registry: NodeRegistryPort,
     state_schema: Any = None,
@@ -377,7 +377,7 @@ def _build_fan_out_dispatcher(fanout: _FanOutWithTarget) -> NodeHandler:
     # With `from __future__ import annotations`, all annotations become strings,
     # and LangGraph cannot resolve `Send` from the string `"list[Send]"` in the
     # module's namespace. Omitting annotations avoids this forward-reference issue.
-    def _dispatch(state):  # noqa: ANN001, ANN202
+    def _dispatch(state):  # type: ignore[no-untyped-def]
         items = state.get(items_key)
         if not isinstance(items, list):
             raise GraphBuildError(

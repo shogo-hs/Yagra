@@ -395,7 +395,7 @@ def _resolve_rubric(params: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _load_rubric_from_ref(ref: str, params: dict[str, Any]) -> dict[str, Any]:
+def _load_rubric_from_ref(ref: str, params: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """Loads rubric from a ``path#key`` style reference.
 
     Supports the same ``path#dotted.key`` convention used by
@@ -738,10 +738,7 @@ def _validate_judge_output(
         score[name] for name in expected_names if isinstance(score[name], (int, float))
     ]
     overall: float | None
-    if numeric_scores:
-        overall = sum(numeric_scores) / len(numeric_scores)
-    else:
-        overall = None
+    overall = sum(numeric_scores) / len(numeric_scores) if numeric_scores else None
 
     normalized_score: dict[str, Any] = {name: score[name] for name in expected_names}
     if overall is not None:

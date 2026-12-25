@@ -1,0 +1,6 @@
+# copier がテンプレートの版と回答を記録する。手で書き換えない（更新の取り込みに使う）
+_commit: v1.6.1
+_src_path: gh:shogo-hs/python-project-template
+description: Declarative LangGraph Builder powered by YAML
+package_name: yagra
+project_name: yagra

@@ -123,9 +123,7 @@ def _is_workflow_candidate(relative: Path) -> bool:
     if relative.name in _NON_WORKFLOW_FILENAMES:
         return False
     parts = relative.parts[:-1]
-    if any(part.lower() in _PROMPT_DIRS for part in parts):
-        return False
-    return True
+    return not any(part.lower() in _PROMPT_DIRS for part in parts)
 
 
 def _walk_yaml_files(
@@ -624,7 +622,7 @@ class StudioService(StudioPort):
 
         return diff_result.to_dict()
 
-    def form_preview(self, body: dict[str, Any]) -> dict[str, Any]:
+    def form_preview(self, body: dict[str, Any]) -> dict[str, Any]:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
         """Returns a diff preview from form editing input."""
         base_revision = body.get("base_revision")
         node_creates = body.get("node_creates")

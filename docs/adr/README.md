@@ -22,10 +22,12 @@
 
 ## 作成ルール
 
-- 新規ADRは `.claude/skills/adr-management/references/_adr-template.md` を利用する。
+- 新規ADRは `.agents/skills/adr-management/references/_adr-template.md` を利用する。
 - 1ADR には 1 つの判断だけを記載する。
 - 既存判断を置換した場合は、新旧ADRの双方に相互リンクを張る。
 
 ## ADR 一覧
 
 - [0001: ADR運用を導入して設計判断を記録する](./0001-record-architecture-decisions.md) - 承認済み(accepted)
+- [0002: テンプレートの設計の決まりを引き継ぐ](./0002-adopt-template-baseline.md) - 承認済み(accepted)
+- [0003: テンプレートを既存の Yagra に入れ、外す決まりを決める](./0003-adopt-template-in-existing-library.md) - 承認済み(accepted)

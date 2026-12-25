@@ -140,18 +140,20 @@ def test_save_workflow_with_backup_restores_on_write_failure(tmp_path: Path) -> 
     candidate_workflow = deepcopy(before_session.workflow)
     candidate_workflow["params"] = {"temperature": 0.9}
 
-    with patch(
-        "yagra.application.use_cases.workflow_persistence.WorkflowFileStore.write_workflow_atomic",
-        side_effect=OSError("disk full"),
+    with (
+        patch(
+            "yagra.application.use_cases.workflow_persistence.WorkflowFileStore.write_workflow_atomic",
+            side_effect=OSError("disk full"),
+        ),
+        pytest.raises(OSError, match="disk full"),
     ):
-        with pytest.raises(OSError, match="disk full"):
-            save_workflow_with_backup(
-                workflow_path=workflow_path,
-                candidate_workflow=candidate_workflow,
-                candidate_ui_state={},
-                base_revision=before_session.revision,
-                backup_dir=backup_root,
-            )
+        save_workflow_with_backup(
+            workflow_path=workflow_path,
+            candidate_workflow=candidate_workflow,
+            candidate_ui_state={},
+            base_revision=before_session.revision,
+            backup_dir=backup_root,
+        )
 
     # After the failure the original workflow should still be intact
     restored_session = load_workflow_edit_session(workflow_path=workflow_path)
@@ -198,7 +200,7 @@ def test_rollback_workflow_restores_safety_backup_on_failure(tmp_path: Path) -> 
 
     original_restore = WorkflowFileStore.restore_backup
 
-    def _failing_restore(self, workflow_path, ui_state_path, backup_id):  # noqa: ANN001
+    def _failing_restore(self: Any, workflow_path: Any, ui_state_path: Any, backup_id: Any) -> Any:
         nonlocal call_count
         call_count += 1
         if call_count == 1:

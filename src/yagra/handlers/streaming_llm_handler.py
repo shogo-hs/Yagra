@@ -159,7 +159,7 @@ def create_streaming_llm_handler(
                     str: Non-empty delta strings from the LLM response.
                 """
                 last_usage: LLMTokenUsage | None = None
-                import itertools as _itertools  # noqa: PLC0415
+                import itertools as _itertools
 
                 for chunk in _itertools.chain(preloaded, tail):
                     if chunk.usage is not None:

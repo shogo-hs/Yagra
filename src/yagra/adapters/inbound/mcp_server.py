@@ -16,11 +16,11 @@ try:
         rollback_workflow_from_backup,
         save_workflow_with_backup,
     )
-except Exception:  # pragma: no cover – isolated import guard
+except Exception:  # noqa: S110  # pragma: no cover – isolated import guard
     pass
 
 
-def create_mcp_server() -> Any:
+def create_mcp_server() -> Any:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """Creates and returns the Yagra MCP server.
 
     Raises ImportError if the mcp library is not installed.
@@ -371,7 +371,7 @@ def create_mcp_server() -> Any:
             ),
         ]
 
-    async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
+    async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
         """Executes an MCP tool.
 
         Args:
@@ -917,7 +917,7 @@ def _tool_propose_update(
     }
 
 
-def _tool_apply_update(
+def _tool_apply_update(  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     workflow_path: str,
     candidate_yaml: str,
     base_revision: str | None = None,

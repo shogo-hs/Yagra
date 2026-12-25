@@ -298,12 +298,12 @@ class GoldenTestRunner:
         Returns:
             GoldenTestResult with per-node comparison details.
         """
-        from yagra import Yagra  # noqa: PLC0415
+        from yagra import Yagra
 
         workflow_path = Path(workflow_path)
 
         if registry is None:
-            from yagra.adapters.outbound import InMemoryNodeRegistry  # noqa: PLC0415
+            from yagra.adapters.outbound import InMemoryNodeRegistry
 
             registry = InMemoryNodeRegistry()
 
@@ -322,7 +322,8 @@ class GoldenTestRunner:
         )
 
         actual_trace = yagra.get_last_trace()
-        assert actual_trace is not None, "observability=True should produce a trace"
+        if actual_trace is None:
+            raise RuntimeError("observability=True should produce a trace")
 
         actual_path = [n.node_id for n in actual_trace.nodes]
         actual_snapshots: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {

@@ -4,35 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from copy import deepcopy
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from yagra.domain.services.prompt_version_validator import PromptVersionInfo
+
 type Location = tuple[str | int, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class PromptVersionInfo:
-    """Metadata about a resolved prompt reference and its version.
-
-    Collected during reference resolution when a ``prompt_version_collector``
-    is passed to :func:`resolve_workflow_references`.
-
-    Attributes:
-        catalog_path: Resolved absolute path of the prompt catalog file.
-        key_path: Key path within the catalog (e.g. ``"greeting"``), or None.
-        version_requested: Version string from the ``@version`` suffix, or None.
-        version_actual: Value of ``_meta.version`` in the catalog, or None.
-        location: Workflow path where the prompt_ref was found.
-    """
-
-    catalog_path: str
-    key_path: str | None
-    version_requested: str | None
-    version_actual: str | None
-    location: Location
 
 
 class WorkflowReferenceError(ValueError):
@@ -92,7 +71,7 @@ def _parse_prompt_ref(reference: str) -> tuple[str, str | None, str | None]:
     return catalog_path, key_and_version if key_and_version else None, None
 
 
-def resolve_workflow_references(
+def resolve_workflow_references(  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     payload: dict[str, Any],
     workflow_path: Path,
     bundle_root: Path | None = None,

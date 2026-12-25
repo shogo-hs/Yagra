@@ -86,7 +86,7 @@ def studio_workspace(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def studio_server(studio_workspace: Path):
+def studio_server(studio_workspace: Path) -> Any:
     """Starts a Studio HTTP server and yields (server, base_url, workflow_path)."""
     workflow_path = studio_workspace / "sub_workflow" / "workflow.yaml"
 
@@ -141,7 +141,7 @@ def studio_workspace_root_level(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def studio_server_root_level(studio_workspace_root_level: Path):
+def studio_server_root_level(studio_workspace_root_level: Path) -> Any:
     """Studio server where the workflow is directly under the workspace root."""
     workflow_path = studio_workspace_root_level / "workflow.yaml"
 
@@ -165,7 +165,7 @@ def studio_server_root_level(studio_workspace_root_level: Path):
 
 
 @pytest.fixture()
-def studio_utils_page(page: Page, studio_server):
+def studio_utils_page(page: Page, studio_server: Any) -> Any:
     """Opens the Studio page with ?__test_utils=1 and waits for Vue to mount.
 
     Returns (page, base_url) so tests can call page.evaluate("__studioUtils.*").
@@ -183,7 +183,7 @@ def studio_utils_page(page: Page, studio_server):
 
 
 @pytest.fixture()
-def studio_utils_page_root_level(page: Page, studio_server_root_level):
+def studio_utils_page_root_level(page: Page, studio_server_root_level: Any) -> Any:
     """Same as studio_utils_page but the workflow is at the workspace root (no subdirectory).
 
     ``getWorkflowDirectoryRelative()`` returns ``""`` in this configuration.

@@ -146,7 +146,7 @@ def create_workflow_studio_server(
     return ThreadingHTTPServer((host, port), handler_class)
 
 
-def _build_handler_class(
+def _build_handler_class(  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     studio: StudioPort,
 ) -> type[BaseHTTPRequestHandler]:
     """Creates an HTTP Handler class encapsulating configuration.
@@ -185,11 +185,11 @@ def _build_handler_class(
 
         _studio = studio
 
-        def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+        def log_message(self, format: str, *args: Any) -> None:
             """Suppresses standard output logging."""
             _ = (format, args)
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             """Handles GET requests."""
             path = urlparse(self.path).path
             if path == "/":
@@ -209,7 +209,7 @@ def _build_handler_class(
 
             self._write_json(404, {"error": "not_found"})
 
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             """Handles POST requests."""
             path = urlparse(self.path).path
             try:

@@ -153,7 +153,7 @@ def test_multi_agent_template_has_correct_structure(tmp_path: Path) -> None:
 
 
 def test_list_templates_returns_empty_when_templates_dir_missing(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """list_templates returns [] when the templates root directory does not exist (line 74)."""
     from yagra.application.services import template_initializer
@@ -167,7 +167,7 @@ def test_list_templates_returns_empty_when_templates_dir_missing(
 
 
 def test_list_templates_with_info_returns_empty_when_templates_dir_missing(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """list_templates_with_info returns [] when templates root does not exist (line 95)."""
     from yagra.application.services import template_initializer
@@ -181,7 +181,7 @@ def test_list_templates_with_info_returns_empty_when_templates_dir_missing(
 
 
 def test_list_templates_with_info_skips_dirs_without_workflow_yaml(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """list_templates_with_info skips dirs that have no workflow.yaml (line 100)."""
     from yagra.application.services import template_initializer
@@ -206,7 +206,7 @@ def test_list_templates_with_info_skips_dirs_without_workflow_yaml(
 
 
 def test_list_templates_with_info_uses_empty_strings_when_no_template_yaml(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """When template.yaml is absent, description and use_case default to '' (lines 112-114)."""
     from yagra.application.services import template_initializer
@@ -227,7 +227,7 @@ def test_list_templates_with_info_uses_empty_strings_when_no_template_yaml(
 
 
 def test_list_templates_with_info_handles_yaml_error_in_template_yaml(
-    monkeypatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """When template.yaml contains invalid YAML, description/use_case default to '' (lines 109-111)."""
     from yagra.application.services import template_initializer

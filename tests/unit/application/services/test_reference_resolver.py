@@ -49,7 +49,7 @@ def test_resolve_workflow_references_params_not_mapping_raises(tmp_path: Path) -
         "start_at": "a",
         "params": ["not", "a", "dict"],
     }
-    with pytest.raises(WorkflowReferenceError, match="workflow.params must be a mapping"):
+    with pytest.raises(WorkflowReferenceError, match=r"workflow.params must be a mapping"):
         resolve_workflow_references(payload, workflow_path)
 
 

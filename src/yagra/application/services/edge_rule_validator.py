@@ -19,7 +19,7 @@ class EdgeRuleIssue:
     severity: Literal["error", "warning", "info"] = "error"
 
 
-def collect_edge_rule_issues(spec: GraphSpec) -> list[EdgeRuleIssue]:
+def collect_edge_rule_issues(spec: GraphSpec) -> list[EdgeRuleIssue]:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """Collects rule violations related to edge definitions.
 
     Args:

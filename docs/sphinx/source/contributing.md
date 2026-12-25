@@ -16,7 +16,7 @@ For detailed development setup and guidelines, see [CONTRIBUTING.md](https://git
 ```bash
 git clone https://github.com/shogo-hs/Yagra.git
 cd Yagra
-uv sync --dev
+uv sync --dev --all-extras
 ```
 
 ### Run Quality Checks
@@ -45,7 +45,7 @@ Yagra/
 1. **Fork and Clone**: Fork the repository and clone your fork
 2. **Create Branch**: `git checkout -b feature/my-feature`
 3. **Make Changes**: Implement your feature or fix
-4. **Run Tests**: `uv run pytest`
+4. **Run Tests**: Run the commands in the Testing section below
 5. **Run Quality Checks**: `uv run pre-commit run --all-files`
 6. **Commit**: Follow conventional commit format
 7. **Push**: `git push origin feature/my-feature`
@@ -62,14 +62,15 @@ Yagra/
 ## Testing
 
 ```bash
-# Run all tests
-uv run pytest
+# Run all tests (Studio UI tests need a browser and run separately)
+uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py
+uv run pytest -q --no-cov tests/integration/test_studio_js_utils.py --browser chromium
 
 # Run with coverage
-uv run pytest --cov=yagra --cov-report=html
+uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py --cov-report=html
 
-# Run specific test file
-uv run pytest tests/test_yagra.py
+# Run specific test file (the coverage threshold only applies to the full run)
+uv run pytest --no-cov tests/unit/domain/test_trace.py
 ```
 
 ## Documentation

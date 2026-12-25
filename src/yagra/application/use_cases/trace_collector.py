@@ -20,7 +20,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from time import perf_counter
-from typing import Any
+from typing import Any, cast
 
 from litellm import cost_per_token
 
@@ -58,7 +58,7 @@ def _estimate_cost(litellm_model: str, prompt_tokens: int, completion_tokens: in
             completion_tokens=completion_tokens,
         )
         return round(input_cost + output_cost, 8)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -288,7 +288,7 @@ class TraceCollector:
                     with collector._lock:
                         collector._node_traces.append(node_trace)
 
-            return result
+            return cast(dict[str, Any], result)
 
         return _traced_run
 

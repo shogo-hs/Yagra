@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from yagra.application.services.reference_resolver import PromptVersionInfo
 from yagra.domain.services.prompt_version_validator import (
+    PromptVersionInfo,
     collect_prompt_version_issues,
 )
 

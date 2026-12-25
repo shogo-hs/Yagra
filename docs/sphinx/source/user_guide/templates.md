@@ -437,6 +437,7 @@ def new_handler(state: AgentState, params: dict) -> dict:
     # Your logic
     return {"result": "value"}
 
+
 registry["new_handler"] = new_handler
 ```
 

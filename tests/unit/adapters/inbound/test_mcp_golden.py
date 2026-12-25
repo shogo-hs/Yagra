@@ -380,7 +380,7 @@ class TestRunGoldenTestsTool:
 # ---------------------------------------------------------------------------
 
 
-def test_call_tool_dispatches_run_golden_tests(tmp_path: Path, monkeypatch: Any) -> None:
+def test_call_tool_dispatches_run_golden_tests(tmp_path: Path, monkeypatch: Any) -> None:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """call_tool dispatches run_golden_tests to _tool_run_golden_tests."""
     import asyncio
     import importlib

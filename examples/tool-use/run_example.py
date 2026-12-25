@@ -54,10 +54,7 @@ def make_planner_handler(llm_handler):  # type: ignore[no-untyped-def]
         tool_plan: str = result.get("tool_plan", "")
 
         first_line = tool_plan.strip().splitlines()[0].strip().lower() if tool_plan else "direct"
-        if first_line == "use_tool":
-            next_node = "use_tool"
-        else:
-            next_node = "direct"
+        next_node = "use_tool" if first_line == "use_tool" else "direct"
 
         return {**result, "__next__": next_node}
 

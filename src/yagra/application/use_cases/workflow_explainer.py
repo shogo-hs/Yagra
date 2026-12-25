@@ -149,17 +149,20 @@ def _build_variable_flow(
     flow: dict[str, dict[str, list[str]]] = {}
     for node in spec.nodes:
         # Emit a warning when prompt_ref cannot be resolved due to missing workflow_dir
-        if workflow_dir is None and node.params.get("prompt_ref") is not None:
-            if warnings is not None:
-                warnings.append(
-                    {
-                        "code": "prompt_ref_unresolved",
-                        "node_id": node.id,
-                        "message": (
-                            "variable extraction skipped: pass base_dir to resolve prompt_ref files"
-                        ),
-                    }
-                )
+        if (
+            workflow_dir is None
+            and node.params.get("prompt_ref") is not None
+            and warnings is not None
+        ):
+            warnings.append(
+                {
+                    "code": "prompt_ref_unresolved",
+                    "node_id": node.id,
+                    "message": (
+                        "variable extraction skipped: pass base_dir to resolve prompt_ref files"
+                    ),
+                }
+            )
         inputs = _extract_input_variables(node, workflow_dir=workflow_dir)
         outputs = _extract_output_variables(node, conditional_sources)
 
@@ -179,7 +182,7 @@ def _build_variable_flow(
     return flow
 
 
-def _extract_input_variables(node: NodeSpec, workflow_dir: Path | None = None) -> list[str]:
+def _extract_input_variables(node: NodeSpec, workflow_dir: Path | None = None) -> list[str]:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
     """Extracts input variables from a node's prompt.
 
     Variables are auto-extracted from ``{variable}`` patterns in the prompt

@@ -642,4 +642,3 @@ yagra golden save \
 ```
 
 エージェントはこの構造化エラーを受け取ったら、失敗ケースを確認したうえで `candidate_yaml` を修正し、再び `propose_update` → `run_golden_tests` → `apply_update` のサイクルに戻ることを推奨します。
-

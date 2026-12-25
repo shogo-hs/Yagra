@@ -14,7 +14,8 @@ Thank you for your interest in contributing to Yagra! This guide will help you g
 ```bash
 git clone https://github.com/shogo-hs/Yagra.git
 cd Yagra
-uv sync --dev
+uv sync --dev --all-extras
+uv run pre-commit install
 ```
 
 This will install Yagra in editable mode along with all development dependencies.
@@ -61,7 +62,7 @@ Dependency rule: **Outer layers depend on inner layers**, never the reverse.
   - Include `Args`, `Returns`, and `Raises` sections
   - Explain intent, not just what the code does
 - **Formatting**: Use `ruff format` (automatically applied by pre-commit)
-- **Linting**: Use `ruff check` with rules: E4, E7, E9, F, I, UP, B, D
+- **Linting**: Use `ruff check` (rules are listed in `pyproject.toml`; function complexity must stay at 10 or below)
 - **Type Checking**: Use `mypy` with strict configuration
 
 ### Design Principles
@@ -91,8 +92,15 @@ uv run ruff check .
 # Type check
 uv run mypy .
 
-# Run tests
-uv run pytest -q
+# Check layer dependencies
+uv run lint-imports
+
+# Check declared dependencies
+uv run deptry src
+
+# Run tests (Studio UI tests need a browser and run separately)
+uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py
+uv run pytest -q --no-cov tests/integration/test_studio_js_utils.py --browser chromium
 
 # Run all checks (recommended)
 uv run pre-commit run --all-files
@@ -100,27 +108,25 @@ uv run pre-commit run --all-files
 
 ### Pre-commit Hooks
 
-Pre-commit hooks are automatically installed during `uv sync`. They run:
-- `ruff format`
-- `ruff check`
-- `mypy`
+`uv run pre-commit install` sets up the hooks. On commit they run `ruff format`, `ruff check`, `mypy`, `import-linter`, and `deptry`; on push they run the tests.
 
 If pre-commit checks fail, fix the issues and commit again.
 
 ### Testing
 
 ```bash
-# Run all tests
-uv run pytest
+# Run all tests (Studio UI tests need a browser and run separately)
+uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py
+uv run pytest -q --no-cov tests/integration/test_studio_js_utils.py --browser chromium
 
 # Run with coverage
-uv run pytest --cov=yagra --cov-report=html
+uv run pytest -q --ignore=tests/integration/test_studio_js_utils.py --cov-report=html
 
-# Run specific test file
-uv run pytest tests/test_yagra.py
+# Run specific test file (the coverage threshold only applies to the full run)
+uv run pytest --no-cov tests/unit/domain/test_trace.py
 
 # Run with verbose output
-uv run pytest -v
+uv run pytest -v --ignore=tests/integration/test_studio_js_utils.py
 ```
 
 ### Documentation
@@ -188,10 +194,9 @@ uv sync
 
 ## Environment Variables
 
-- `.env.development`: Development environment variables
-- `.env.production`: Production environment variables
-- Use `dotenvx` for encrypted secrets with `encrypted:` prefix
-- **Never commit `.env.keys`**
+- `.env.example`: Names and dummy values of the variables. Commit it, and update it when you add a variable
+- `.env`: Your actual values. **Never commit it**
+- Load it with `uv run --env-file .env <command>`
 
 ## Git Workflow
 

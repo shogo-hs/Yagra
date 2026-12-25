@@ -2,51 +2,47 @@ name: CI
 
 on:
   pull_request:
+    # ready_for_review は、下書きを外したときに mutation ジョブを走らせるために足している
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
 permissions:
   contents: read
-  pull-requests: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# 各ジョブの実行先。非公開のリポジトリで、リポジトリの変数 USE_HOME_RUNNER が true なら 3 つのジョブとも、mutation なら mutation ジョブだけを、
+# 自宅の self-hosted runner（ラベル home-ci）で流す（値の大文字小文字は区別しない）。PR は、同じリポジトリのブランチからのものだけ（fork からの PR は GitHub の runner）。
+# 公開のリポジトリ・変数が無いかほかの値・payload に repository の無いイベント（schedule など）は GitHub の runner（テンプレート ADR 0013・0015）
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    runs-on: >-
+      ${{ fromJSON(github.event.repository.private && vars.USE_HOME_RUNNER == 'true'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && '["self-hosted","linux","x64","home-ci"]' || '["ubuntu-latest"]') }}
+    permissions:
+      contents: read
+      pull-requests: write # octocov がカバレッジを PR にコメントする
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@v10.3.3
         with:
-          enable-cache: true
+          # GitHub のキャッシュは GitHub の runner でだけ使う。self-hosted では runner の手元に残る uv のキャッシュを使う
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
 
       - name: Sync dependencies
         run: uv sync --locked --dev --all-extras
-
-      - name: Get Playwright version
-        id: pw-version
-        run: echo "version=$(uv run python -c 'import playwright; print(playwright.__version__)')" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
-
-      - name: Install Playwright browsers
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: uv run playwright install chromium --with-deps
-
-      - name: Install Playwright system deps (cache hit)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: uv run playwright install-deps chromium
 
       - name: Ruff format check
         run: uv run ruff format --check .
@@ -57,16 +53,317 @@ jobs:
       - name: Mypy
         run: uv run mypy .
 
-      - name: Pytest (unit + integration)
-        run: uv run pytest -q --cov=src/yagra --cov-report=xml --ignore=tests/integration/test_studio_js_utils.py
+      - name: Import Linter
+        run: uv run lint-imports
 
-      - name: Pytest (MCP server on mcp 1.x)
+      - name: Deptry
+        run: uv run deptry src
+
+      # Studio の画面のテストは、ブラウザの event loop がほかの非同期のテストとぶつかるので分けて流す
+      - name: Pytest (unit + integration)
+        run: uv run pytest -q --cov-report=xml --ignore=tests/integration/test_studio_js_utils.py
+
+      - name: Pytest (MCP サーバー、mcp 1.x)
         run: |
           uv run --isolated --all-extras --with 'mcp<2' python -c "from mcp.server import Server; assert hasattr(Server, 'list_tools')"
-          uv run --isolated --all-extras --with 'mcp<2' pytest -q tests/unit/adapters/inbound
+          uv run --isolated --all-extras --with 'mcp<2' pytest -q --no-cov tests/unit/adapters/inbound
 
-      - name: Pytest (Playwright JS utils)
-        run: uv run pytest -q tests/integration/test_studio_js_utils.py --browser chromium
+      - name: Install Playwright browsers
+        run: uv run playwright install chromium --with-deps
+
+      - name: Pytest (Studio の画面)
+        run: uv run pytest -q --no-cov tests/integration/test_studio_js_utils.py --browser chromium
 
       - name: Run octocov
         uses: k1LoW/octocov-action@v1
+
+  # PR で足した・変えた src/ の行に入る変異だけを流し、テストが落とせなかった変異を PR にコメントする（テンプレート ADR 0010・0012）
+  # 生き残りには文言や結果の変わらない書き換えも混ざるので、CI は落とさない
+  # 下書きの PR では走らせない（作業中の push のたびに長いジョブが走るのを避ける。下書きを外すと走る）
+  mutation:
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: >-
+      ${{ fromJSON(github.event.repository.private && (vars.USE_HOME_RUNNER == 'true' || vars.USE_HOME_RUNNER == 'mutation')
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && '["self-hosted","linux","x64","home-ci"]' || '["ubuntu-latest"]') }}
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          # GitHub のキャッシュは GitHub の runner でだけ使う。self-hosted では runner の手元に残る uv のキャッシュを使う
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Sync dependencies
+        run: uv sync --locked --dev --all-extras
+
+      # 前の push の結果を戻してよいかを決める鍵（テンプレート ADR 0016）。git が追跡する全部のファイルのうち、tests/ の下のテストのファイル（test_*.py・*_test.py）を除いたものの
+      # パスと中身から作る。どれかが変わったら（src/・テストの補助・依存・設定・文書のどれでも）前の結果は戻さず、全部を流す。戻すのは、テストのファイルだけが変わった push と、
+      # 打ち切りのあとに同じコードで流し直す回。src/ を変えた push で関数ごとに使い直さないのは、mutmut の差分の見分け方では古い結果が残る場合があるため
+      # （pragma: no mutate で変異の番号がずれる・新しい関数を既存のテストが通ることに気づかない・呼び出し先だけの変更に気づかない）
+      - name: Key for mutation results
+        id: carry
+        run: |
+          # ファイルに書いてからハッシュを取る（パイプにすると git の失敗を拾えず、空の入力の鍵で前の結果を戻してしまう）
+          git ls-files -s -z -- . ':(exclude,glob)tests/**/test_*.py' ':(exclude,glob)tests/**/*_test.py' > "$RUNNER_TEMP/carry-key.txt"
+          digest=$(sha256sum < "$RUNNER_TEMP/carry-key.txt")
+          [[ $digest =~ ^[0-9a-f]{64} ]]
+          echo "key=${digest:0:16}" >> "$GITHUB_OUTPUT"
+
+      # 戻すのは変異ごとの結果（mutants/src/**/*.py.meta）と、どのテストがどの関数を通るかの記録（mutants/mutmut-stats.json）だけ。
+      # mutmut は mutants/ に既にあるファイルを src/ からコピーし直さないので、変異を入れたコードとコピーは戻さず毎回作らせる
+      - name: Restore mutation results
+        id: restore
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            mutants/src/**/*.py.meta
+            mutants/mutmut-stats.json
+          key: mutmut-pr${{ github.event.pull_request.number }}-${{ steps.carry.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mutmut-pr${{ github.event.pull_request.number }}-${{ steps.carry.outputs.key }}-
+
+      # checkout が取り出すのは PR の merge commit。第 1 親が、比べるべき base になる
+      - name: Mutate changed lines
+        id: mutate
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # 変異を流す時間の上限（分。整数で書く）。超えたら打ち切り、そこまでに確かめた分をコメントする（テンプレート ADR 0011・0012・0015）
+          # 既定は GitHub の runner で 15、自宅の self-hosted runner で 60。変えるときは、このファイルを書き換えず、リポジトリの変数（Settings → Variables）に同じ名前で入れる
+          MUTATION_TIMEOUT_MINUTES: ${{ vars.MUTATION_TIMEOUT_MINUTES || (runner.environment == 'self-hosted' && 60 || 15) }}
+        run: |
+          # self-hosted の runner は作業場所を次のジョブに残すので、毎回空になる runner.temp に置き、前のジョブの登録を消してから足す
+          git worktree prune
+          git worktree add "$RUNNER_TEMP/base" HEAD^1
+          python tools/changed_functions.py --base "$RUNNER_TEMP/base/src" --head src > changed.txt
+          mapfile -t functions < changed.txt
+          exec > mutation.md
+          echo "<!-- mutation-survivors -->"
+          echo "## ミューテーションテスト"
+          echo
+          echo "PR の先端: ${HEAD_SHA}（流したのは、それと base の merge commit ${GITHUB_SHA}）"
+          echo
+          if [ ${#functions[@]} -eq 0 ]; then
+            echo "src/ の関数・メソッドの中身に変更が無いので、変異を入れていない。"
+            exit 0
+          fi
+          # 上限は、準備（変異の生成と、どのテストがどの関数を通るかの記録）と変異を流すのを合わせた時間
+          deadline=$((SECONDS + MUTATION_TIMEOUT_MINUTES * 60))
+          left() { echo "$((deadline > SECONDS ? deadline - SECONDS : 1))s"; }
+          # 上限で打ち切ると 124（TERM で止まらず KILL したら 137）が返る
+          stopped() { [ "$1" -eq 124 ] || [ "$1" -eq 137 ]; }
+          # どのテストがどの関数を通るかの記録が読めて、テストのファイルのハッシュ（テストの変化を見分けるのに使う）を持つか
+          stats_ok() {
+            python -c 'import json, sys; d = json.load(open("mutants/mutmut-stats.json")); sys.exit(not (isinstance(d.get("test_file_hashes"), dict) and d["test_file_hashes"]))' 2> /dev/null
+          }
+          # mutmut は読めない .meta を黙って空として扱うので、残す前に結果のファイルが全部読めるかを確かめる
+          readable() {
+            stats_ok && python -c 'import json, pathlib; [json.loads(p.read_text()) for p in pathlib.Path("mutants/src").rglob("*.py.meta")]' 2> /dev/null
+          }
+          # 戻した結果のうち記録が読めない（展開が途中で失敗したなど）なら、戻した分を捨てて最初から流す。
+          # 記録が無いまま .meta だけを使うと、mutmut はテストの変化による結果の取り消しをせず、古い結果が残る
+          if [ -d mutants ] && ! stats_ok; then
+            rm -r -- mutants
+          fi
+          # 1 回目は、どの変異にも合わない名前を渡し、準備だけをさせて止める。mutants/ に変異ごとの元の行が残る
+          # 前の push の結果を戻したときは、準備の中で mutmut が、変えた・消したテストのファイルが通っていた関数の結果と、
+          # 新しいテストが通る関数の生き残りと no tests の結果を消し、どのテストがどの関数を通るかも、そのテストの分だけを取り直す
+          status=0
+          prepare_started=$SECONDS
+          timeout -k 10 "$(left)" uv run mutmut run __prepare_only__ > mutmut.log 2>&1 || status=$?
+          prepare_seconds=$((SECONDS - prepare_started))
+          if stopped "$status"; then
+            echo "中身を変えた関数・メソッドは ${#functions[@]} 個ある。上限の ${MUTATION_TIMEOUT_MINUTES} 分で準備（変異の生成と、どのテストがどの関数を通るかの記録）が終わらず、変異を 1 個も流していない。リポジトリの変数 \`MUTATION_TIMEOUT_MINUTES\` を上げる。"
+            exit 0
+          elif ! grep -q "nothing matches" mutmut.log; then
+            cat mutmut.log >&2
+            exit 1
+          fi
+          # 変えた関数の変異のうち、壊す元の行が PR で足した・変えた行に入るものだけを流す
+          python tools/changed_functions.py --base "$RUNNER_TEMP/base/src" --head src --mutants mutants > targets.txt
+          mapfile -t targets < targets.txt
+          if [ ${#targets[@]} -eq 0 ]; then
+            echo "中身を変えた関数・メソッドは ${#functions[@]} 個あるが、足した・変えた行に入る変異が無いので、流していない（行を消しただけか、mutmut が変異を入れない行だけを変えた）。"
+            if uv run mutmut results --all true > /dev/null 2>&1 && readable; then echo "save=true" >> "$GITHUB_OUTPUT"; fi
+            exit 0
+          fi
+          # 前の push で結果が出た変異は流し直さない。mutmut は名前を渡すと結果があっても流し直すので、使い直せる結果の無い変異だけを渡す（テンプレート ADR 0016）。
+          # 使い直すのは killed・survived・no tests・skipped・caught by type check だけ。timeout や suspicious は runner の混み具合で出ることがあるので流し直す
+          uv run mutmut results --all true > before.txt
+          awk -F': ' '
+            NR == FNR { want[$0]; next }
+            { name = $1; gsub(/ /, "", name); if (name in want) { seen[name]; if ($2 !~ /^(killed|survived|no tests|skipped|caught by type check)$/) print name } }
+            END { for (name in want) if (!(name in seen)) print name }
+          ' targets.txt before.txt > pending.txt
+          mapfile -t pending < pending.txt
+          status=0
+          run_started=$SECONDS
+          if [ ${#pending[@]} -gt 0 ]; then
+            timeout -k 10 "$(left)" uv run mutmut run "${pending[@]}" > mutmut.log 2>&1 || status=$?
+          fi
+          run_seconds=$((SECONDS - run_started))
+          timed_out=""
+          if stopped "$status"; then
+            timed_out="上限の ${MUTATION_TIMEOUT_MINUTES} 分で打ち切った"
+          elif [ "$status" -ne 0 ]; then
+            cat mutmut.log >&2
+            exit 1
+          fi
+          # mutmut results は全部の変異を出すので、流した変異の分だけを「状態・関数・変異」の形で取り出す
+          # 打ち切りが mutmut の結果の書き込みと重なると、結果のファイルが途中で切れ、その分の変異が results に出なくなる
+          results_status=0
+          uv run mutmut results --all true > results.txt 2> results.err || results_status=$?
+          awk -F': ' -v OFS='\t' '
+            NR == FNR { want[$0]; next }
+            { name = $1; gsub(/ /, "", name); fn = name; sub(/__mutmut_[0-9]+$/, "", fn); if (name in want) print $2, fn, name }
+          ' targets.txt results.txt > mutants.tsv
+          # 足した・変えた行の変異が、どれもちょうど 1 回ずつ、mutmut の知っている状態で出たかを数える
+          broken=$(awk -F'\t' '
+            NR == FNR { want[$0]++; next }
+            { seen[$3]++; if ($1 !~ /^(killed|survived|no tests|skipped|caught by type check|not checked|timeout|suspicious|segfault|check was interrupted by user)$/) bad++ }
+            END { for (name in want) if (want[name] != 1 || seen[name] != 1) bad++; print bad + 0 }
+          ' targets.txt mutants.tsv)
+          if [ "$results_status" -ne 0 ] || [ "$broken" -ne 0 ] || ! readable; then
+            if [ -z "$timed_out" ]; then cat mutmut.log results.err >&2; exit 1; fi
+            echo "足した・変えた行に入る変異は ${#targets[@]} 個ある。${timed_out}ときに mutmut の結果のファイルが壊れ、確かめた分を読めなかった。ジョブを流し直す。"
+            exit 0
+          fi
+          # 結果が全部読めたときだけ、次の push のために残す（上限で打ち切った回も、確かめた分を残す）
+          echo "save=true" >> "$GITHUB_OUTPUT"
+          count() { awk -F'\t' -v s="$1" '$1 == s' mutants.tsv | wc -l; }
+          awk -F'\t' '$1 == "survived" { print $3 }' mutants.tsv > survived.txt
+          mapfile -t survived < survived.txt
+          echo "中身を変えた関数・メソッド ${#functions[@]} 個のうち $(cut -f2 mutants.tsv | sort -u | wc -l) 個に、PR で足した・変えた行に入る変異が ${#targets[@]} 個あった（変えていない行の変異は流さず、ここにも出さない）。テストが落とせなかった変異が ${#survived[@]} 個、呼ぶテストが無くて確かめられなかった変異が $(count "no tests") 個ある。"
+          reused=$(( ${#targets[@]} - ${#pending[@]} ))
+          if [ "$reused" -gt 0 ]; then
+            echo "このうち ${reused} 個は、同じ PR の前の回の結果を使い直した（テストのファイル以外が前の回と同じで、前の結果がまだ使えると mutmut が判断した分。流していない）。"
+          fi
+          # どこに時間がかかったかを残す（次に短くする手を、測って決めるため）。mutmut は変異を CPU の数だけ並べて流す
+          echo "かかった時間: 準備（変異の生成と、どのテストがどの関数を通るかの記録）${prepare_seconds} 秒、変異を流す段 ${run_seconds} 秒（流した変異 ${#pending[@]} 個$( [ ${#pending[@]} -gt 0 ] && awk -v s="$run_seconds" -v n="${#pending[@]}" 'BEGIN { printf "、1 個あたり %.1f 秒", s / n }')、同時に流す数 $(nproc)（CPU の数））。"
+          echo "条件・境界・戻り値・順序が変わるものはテストの穴なので、テストを足す。文言だけの変化や、結果の変わらない書き換えは残してよい。"
+          awk -F'\t' '$1 ~ /^(timeout|suspicious|segfault|check was interrupted by user)$/ { print $3 " (" $1 ")" }' mutants.tsv > abnormal.txt
+          # 件数と説明を先に書き、名前の一覧（details）は後ろに置く（長いコメントは details の区切りで切り詰めるので、説明が消えないように）
+          if [ -s abnormal.txt ]; then
+            echo "変異ごとのテストが時間切れか異常な終わり方をした変異が $(wc -l < abnormal.txt) 個ある（runner が混んでいたなど。前の結果を戻せた次の回でも流し直す）。"
+          fi
+          if [ -n "$timed_out" ]; then
+            echo
+            echo "${timed_out}ので、変異 $(count "not checked") 個は確かめていない。確かめた分を残して次の回で戻せたら、テストのファイルだけを変えて push し直すか、ジョブを流し直したとき残りから流す。手元で流すなら、\`mutants/\` を消してから下の「確かめていない変異」の名前だけを \`uv run mutmut run\` に渡し、生き残りを \`uv run mutmut results\`・\`uv run mutmut show <名前>\` で見る（流さなくてもよい。テンプレート ADR 0014）。"
+          fi
+          if [ -s abnormal.txt ]; then
+            printf '\n<details><summary>時間切れ・異常終了の変異</summary>\n\n```\n'
+            cat abnormal.txt
+            printf '```\n\n</details>\n'
+          fi
+          if [ -n "$timed_out" ]; then
+            printf '\n<details><summary>確かめていない変異</summary>\n\n```\n'
+            awk -F'\t' '$1 == "not checked" { print $3 }' mutants.tsv
+            printf '```\n\n</details>\n'
+          fi
+          for s in "${survived[@]}"; do
+            printf '\n<details><summary><code>%s</code></summary>\n\n```diff\n' "$s"
+            uv run mutmut show "$s" | grep -v '^#'
+            printf '```\n\n</details>\n'
+          done
+
+      # 次の push のために結果を残す（テンプレート ADR 0016）。結果のファイルが読めない回とキャンセルされた回は残さない
+      - name: Save mutation results
+        if: steps.mutate.outputs.save == 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            mutants/src/**/*.py.meta
+            mutants/mutmut-stats.json
+          key: ${{ steps.restore.outputs.cache-primary-key }}
+
+      - name: Comment on PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          # 切り詰める前の全部を、ジョブの Summary に残す（Summary の上限は 1 ステップ 1 MiB）
+          if [ "$(wc -c < mutation.md)" -le 1000000 ]; then
+            cat mutation.md >> "$GITHUB_STEP_SUMMARY"
+            where="全部は $RUN_URL の Summary にある"
+          else
+            where="全部は 1 MiB を超えて Summary にも載らないので、PR を分けて流し直す"
+          fi
+          # コメントの上限（65,536 文字）に収める。コードブロックや文字の途中で切らないよう、60,000 バイトに収まる最後の </details> の行で切る
+          # 1 つ目の <details> から収まらないときは、その手前（集計の文）までにする
+          if [ "$(wc -c < mutation.md)" -gt 60000 ]; then
+            keep=$(LC_ALL=C awk '{ n += length($0) + 1 } n > 60000 { exit } /^<details>/ && !h { h = NR - 1 } $0 == "</details>" { k = NR } END { print (k ? k : (h ? h : NR - 1)) }' mutation.md)
+            head -n "$keep" mutation.md > mutation.tmp && printf '\n\n（長いので、ここから先は省いた。%s）\n' "$where" >> mutation.tmp
+            mv mutation.tmp mutation.md
+          fi
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- mutation-survivors -->"))) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@mutation.md
+          else
+            gh pr comment "$PR" --body-file mutation.md
+          fi
+
+      # 比較用の worktree を外す。self-hosted では作業場所が次のジョブに残るため（外せなくても、次のジョブが prune してから足す）
+      - name: Remove base worktree
+        if: always()
+        run: git worktree remove --force "$RUNNER_TEMP/base" || true
+
+  # PR ごとに、増えた・消えた関数と依存の増減をレビューする人にコメントで出す（テンプレート ADR 0007）
+  code-graph:
+    # fork からの PR はトークンが読み取り専用でコメントを書けないので走らせない
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: >-
+      ${{ fromJSON(github.event.repository.private && vars.USE_HOME_RUNNER == 'true'
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && '["self-hosted","linux","x64","home-ci"]' || '["ubuntu-latest"]') }}
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      # checkout が取り出すのは PR の merge commit。第 1 親が、比べるべき base になる
+      - name: Build relation diff
+        run: |
+          # self-hosted の runner は作業場所を次のジョブに残すので、毎回空になる runner.temp に置き、前のジョブの登録を消してから足す
+          git worktree prune
+          git worktree add "$RUNNER_TEMP/base" HEAD^1
+          python tools/code_graph.py --base "$RUNNER_TEMP/base/src" --head src > code-graph.md
+
+      - name: Comment on PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- code-graph-diff -->"))) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@code-graph.md
+          else
+            gh pr comment "$PR" --body-file code-graph.md
+          fi
+
+      # 比較用の worktree を外す。self-hosted では作業場所が次のジョブに残るため（外せなくても、次のジョブが prune してから足す）
+      - name: Remove base worktree
+        if: always()
+        run: git worktree remove --force "$RUNNER_TEMP/base" || true
