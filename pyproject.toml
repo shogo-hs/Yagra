@@ -24,6 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 mcp = [
+    "jsonschema>=4.20.0",
     "mcp>=1.26.0",
 ]
 judge = [
@@ -84,6 +85,12 @@ exclude = ["examples/"]
 
 [[tool.mypy.overrides]]
 module = ["mcp", "mcp.*"]
+# mcp 1.x と 2.x で型の名前が違うので、中身は見ない
+follow_imports = "skip"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["jsonschema"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

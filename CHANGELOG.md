@@ -20,6 +20,7 @@
 - 🛡️ **MCP: `apply_update` に `golden_pass_required` オプション追加（デフォルト ON）**: `run_golden_tests` の全件 pass（`passed == total`）を apply の前提条件として要求するゲートを追加。新引数は `golden_pass_required: bool = True` / `last_golden_result: dict | None = None` / `golden_dir: str = ".yagra/golden"` の 3 つ。既存 `run_golden_tests` 結果を `last_golden_result` で渡すと二重実行を回避できる。Phase 4「Approve & Update」の Safe Iteration 思想を API レベルで担保
 
 ### Fixed
+- 🐛 **`yagra[mcp]` を新しく入れると MCP サーバーが起動しない不具合を修正**: 依存の `mcp` が 2.x に上がり、`'Server' object has no attribute 'list_tools'` で止まっていた。`mcp` 1.x と 2.x の両方で動くようにした
 - 🐛 **`fallback` を宣言したノードが成功時に正しく進まない不具合を修正**: 出る辺が無いノードと、条件なしの辺が 2 本以上あるノードは、成功しても自分自身に戻って再帰上限まで繰り返していた。条件分岐の辺を持つノードは `unknown conditional route` で止まり、`fan_out` の辺を持つノードは余分に実行され、どちらも失敗時に fallback 先へ進めなかった。成功したら元の辺どおり（辺が無ければ終了）、失敗したら fallback 先だけへ進むようにした (#55)
 - 📚 **docs: `docs/ci-integration-guide.md` の `find` 記述を実装と整合**: サンプル workflow が `for f in examples/*/workflow.yaml` を使う実装に合わせ、ガイド本文のコマンド例を `find` から glob に差し替えて齟齬を解消
 - 🛡️ **docs: `docs/agent-integration-guide.md` の "apply_update 前に必ず run_golden_tests" 記述を実装と整合**: 既述の制約が API で強制されていなかった思想的綻びを解消。デフォルト ON のゲート挙動、構造化エラー `golden_not_passed`、ゴールデンケース未定義時の `warnings: ["no_golden_cases_defined"]`（silent success 防止）を明記

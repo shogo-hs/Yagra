@@ -1,6 +1,10 @@
 """Tests for MCP server tools (without actual MCP connection)."""
 
+import json
+
 import pytest
+
+from .mcp_client import call_tool, list_tools
 
 
 def test_tool_validate_workflow_valid():
@@ -91,18 +95,15 @@ def test_tool_list_handlers():
     assert "streaming_llm" in names
 
 
-def test_create_mcp_server_requires_mcp_package():
-    """Confirms that an ImportError is raised when the mcp package is not installed."""
-    # This test confirms that a server object is returned if mcp is installed.
-    # If mcp is not installed, an ImportError is raised (which is also correct behavior).
-    try:
-        from yagra.adapters.inbound.mcp_server import create_mcp_server
+def test_create_mcp_server_requires_mcp_package(monkeypatch):
+    """依存の mcp が無いときは、入れ方を示す ImportError になる."""
+    import sys
 
-        server = create_mcp_server()
-        assert server is not None
-    except ImportError:
-        # mcp not installed is a normal case
-        pass
+    from yagra.adapters.inbound.mcp_server import create_mcp_server
+
+    monkeypatch.setitem(sys.modules, "mcp.server.stdio", None)
+    with pytest.raises(ImportError, match=r"yagra\[mcp\]"):
+        create_mcp_server()
 
 
 # --- _tool_validate_workflow: payload is not a dict (line 148-154) ---
@@ -212,93 +213,31 @@ edges: []
 # --- create_mcp_server call_tool (only if mcp is installed) ---
 
 
-def test_create_mcp_server_call_tool_if_mcp_installed():
-    import asyncio
-
-    try:
-        from yagra.adapters.inbound.mcp_server import create_mcp_server
-    except ImportError:
-        return
-
-    try:
-        server = create_mcp_server()
-    except ImportError:
-        return
-
-    call_tool_handler = None
-    for handler_name, handler_fn in server.request_handlers.items():
-        if "CallTool" in str(handler_name):
-            call_tool_handler = handler_fn
-            break
-
-    if call_tool_handler is None:
-        return
-
-    async def run_validate():
-        from mcp.types import CallToolRequest, CallToolRequestParams
-
-        request = CallToolRequest(
-            method="tools/call",
-            params=CallToolRequestParams(
-                name="validate_workflow",
-                arguments={
-                    "yaml_content": (
-                        "version: '1'\nstart_at: n\nend_at: [n]\nnodes:\n  - id: n\n    handler: h\nedges: []\n"
-                    )
-                },
-            ),
-        )
-        result = await call_tool_handler(request)
-        return result
-
-    try:
-        result = asyncio.run(run_validate())
-        assert result is not None
-    except Exception:
-        pass
+def test_call_tool_returns_tool_result_as_json():
+    result = call_tool("validate_workflow", {"yaml_content": "- not a mapping"})
+    assert not result["isError"]
+    assert json.loads(result["content"][0]["text"])["is_valid"] is False
 
 
-def test_create_mcp_server_call_tool_unknown_tool():
-    import asyncio
+def test_call_tool_rejects_arguments_that_do_not_match_the_schema():
+    result = call_tool("get_template", {})
+    assert result["isError"] is True
+    assert result["content"][0]["text"] == "Input validation error: 'name' is a required property"
 
-    try:
-        from yagra.adapters.inbound.mcp_server import create_mcp_server
 
-        server = create_mcp_server()
-    except ImportError:
-        return
+def test_call_tool_reports_exception_as_tool_error(monkeypatch):
+    def broken():
+        raise RuntimeError("boom")
 
-    call_tool_handler = None
-    for handler_name, handler_fn in server.request_handlers.items():
-        if "CallTool" in str(handler_name):
-            call_tool_handler = handler_fn
-            break
+    monkeypatch.setattr("yagra.adapters.inbound.mcp_server._tool_list_templates", broken)
+    result = call_tool("list_templates", {})
+    assert result["isError"] is True
+    assert result["content"][0]["text"] == "boom"
 
-    if call_tool_handler is None:
-        return
 
-    async def run_unknown():
-        from mcp.types import CallToolRequest, CallToolRequestParams
-
-        request = CallToolRequest(
-            method="tools/call",
-            params=CallToolRequestParams(name="unknown_tool", arguments={}),
-        )
-        result = await call_tool_handler(request)
-        return result
-
-    try:
-        import json
-
-        result = asyncio.run(run_unknown())
-
-        assert result is not None
-        contents = result.root.content if hasattr(result, "root") else []
-        if contents:
-            data = json.loads(contents[0].text)
-            assert "error" in data
-    except Exception:
-        pass
+def test_call_tool_unknown_tool():
+    result = call_tool("unknown_tool", {})
+    assert json.loads(result["content"][0]["text"]) == {"error": "Unknown tool: unknown_tool"}
 
 
 # ---------------------------------------------------------------------------
@@ -532,85 +471,6 @@ def _write_sample_trace(tmp_path, workflow_name="translate", trace_data=None):
     filepath = workflow_dir / filename
     filepath.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return filepath
-
-
-def test_get_traces_tool_listed():
-    """Verify get_traces appears in list_tools."""
-    try:
-        from yagra.adapters.inbound.mcp_server import create_mcp_server
-    except ImportError:
-        return
-
-    try:
-        server = create_mcp_server()
-    except ImportError:
-        return
-
-    import asyncio
-
-    list_tools_handler = None
-    for handler_name, handler_fn in server.request_handlers.items():
-        if "ListTools" in str(handler_name):
-            list_tools_handler = handler_fn
-            break
-
-    if list_tools_handler is None:
-        return
-
-    async def run():
-        from mcp.types import ListToolsRequest
-
-        request = ListToolsRequest(method="tools/list")
-        result = await list_tools_handler(request)
-        return result
-
-    try:
-        result = asyncio.run(run())
-        tools = result.root.tools if hasattr(result, "root") else []
-        tool_names = [t.name for t in tools]
-        assert "get_traces" in tool_names
-    except Exception:
-        # If MCP internals differ, fall back to testing the implementation directly
-        pass
-
-
-def test_analyze_traces_tool_listed():
-    """Verify analyze_traces appears in list_tools."""
-    try:
-        from yagra.adapters.inbound.mcp_server import create_mcp_server
-    except ImportError:
-        return
-
-    try:
-        server = create_mcp_server()
-    except ImportError:
-        return
-
-    import asyncio
-
-    list_tools_handler = None
-    for handler_name, handler_fn in server.request_handlers.items():
-        if "ListTools" in str(handler_name):
-            list_tools_handler = handler_fn
-            break
-
-    if list_tools_handler is None:
-        return
-
-    async def run():
-        from mcp.types import ListToolsRequest
-
-        request = ListToolsRequest(method="tools/list")
-        result = await list_tools_handler(request)
-        return result
-
-    try:
-        result = asyncio.run(run())
-        tools = result.root.tools if hasattr(result, "root") else []
-        tool_names = [t.name for t in tools]
-        assert "analyze_traces" in tool_names
-    except Exception:
-        pass
 
 
 def test_get_traces_returns_traces(tmp_path):
@@ -1308,56 +1168,22 @@ def test_tool_apply_update_golden_gate_opt_out(tmp_path, monkeypatch):
 
 def test_tool_apply_update_golden_gate_tool_schema_description():
     """Tool schema for apply_update documents golden_pass_required / last_golden_result / golden_dir."""
-    import asyncio
-
-    try:
-        import mcp  # noqa: F401
-    except ImportError:
-        pytest.skip("mcp package not installed")
-
-    from yagra.adapters.inbound.mcp_server import create_mcp_server
-
-    try:
-        server = create_mcp_server()
-    except ImportError:
-        pytest.skip("mcp package not installed (create_mcp_server)")
-
-    list_tools_handler = None
-    for handler_name, handler_fn in server.request_handlers.items():
-        if "ListTools" in str(handler_name):
-            list_tools_handler = handler_fn
-            break
-    if list_tools_handler is None:
-        pytest.skip("ListTools handler not found")
-
-    async def _run() -> object:
-        from mcp.types import ListToolsRequest
-
-        request = ListToolsRequest(method="tools/list")
-        return await list_tools_handler(request)
-
-    try:
-        result = asyncio.run(_run())
-    except Exception:
-        pytest.skip("could not invoke list_tools handler")
-
-    tools = result.root.tools if hasattr(result, "root") else []
-    apply_tool = next((t for t in tools if t.name == "apply_update"), None)
+    apply_tool = list_tools().get("apply_update")
     assert apply_tool is not None, "apply_update Tool missing from list_tools"
 
     # Tool-level description must mention the golden gate contract.
-    assert "golden" in apply_tool.description.lower(), (
-        f"apply_update description must mention golden gate; got: {apply_tool.description!r}"
+    assert "golden" in apply_tool["description"].lower(), (
+        f"apply_update description must mention golden gate; got: {apply_tool['description']!r}"
     )
-    assert "golden_pass_required" in apply_tool.description, (
+    assert "golden_pass_required" in apply_tool["description"], (
         "apply_update description must reference golden_pass_required explicitly"
     )
-    assert "no_golden_cases_defined" in apply_tool.description, (
+    assert "no_golden_cases_defined" in apply_tool["description"], (
         "apply_update description must document the no-case warning contract"
     )
 
     # InputSchema must expose all three new properties with descriptions.
-    props = apply_tool.inputSchema.get("properties", {})
+    props = apply_tool["inputSchema"].get("properties", {})
     for key in ("golden_pass_required", "last_golden_result", "golden_dir"):
         assert key in props, f"apply_update inputSchema missing '{key}' property"
         desc = props[key].get("description", "")
@@ -1432,9 +1258,7 @@ def test_tool_analyze_traces_exception(monkeypatch):
 
 
 def test_list_tools_contains_all_tools():
-    """All 11 expected tool names are returned by list_tools via create_mcp_server."""
-    import asyncio
-
+    """All 11 expected tool names are returned over an MCP session."""
     expected_tool_names = {
         "validate_workflow",
         "explain_workflow",
@@ -1448,40 +1272,7 @@ def test_list_tools_contains_all_tools():
         "rollback_update",
         "run_golden_tests",
     }
-
-    try:
-        from yagra.adapters.inbound.mcp_server import create_mcp_server
-
-        server = create_mcp_server()
-    except ImportError:
-        return
-
-    list_tools_handler = None
-    for handler_name, handler_fn in server.request_handlers.items():
-        if "ListTools" in str(handler_name):
-            list_tools_handler = handler_fn
-            break
-
-    if list_tools_handler is None:
-        return
-
-    async def run():
-        from mcp.types import ListToolsRequest
-
-        request = ListToolsRequest(method="tools/list")
-        result = await list_tools_handler(request)
-        return result
-
-    try:
-        result = asyncio.run(run())
-        tools = result.root.tools if hasattr(result, "root") else []
-        tool_names = {t.name for t in tools}
-        assert expected_tool_names == tool_names, (
-            f"Missing tools: {expected_tool_names - tool_names}, "
-            f"Extra tools: {tool_names - expected_tool_names}"
-        )
-    except Exception:
-        pass
+    assert set(list_tools()) == expected_tool_names
 
 
 # ---------------------------------------------------------------------------
