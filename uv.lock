@@ -2908,7 +2908,7 @@ requires-dist = [
     { name = "jsonschema", marker = "extra == 'mcp'", specifier = ">=4.20.0" },
     { name = "langgraph", specifier = ">=1.0.8" },
     { name = "litellm", specifier = ">=1.57.10" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.26.0" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.26.0,<3" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyyaml", specifier = ">=6.0.3" },
 ]

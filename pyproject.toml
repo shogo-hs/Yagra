@@ -25,7 +25,7 @@ dependencies = [
 [project.optional-dependencies]
 mcp = [
     "jsonschema>=4.20.0",
-    "mcp>=1.26.0",
+    "mcp>=1.26.0,<3",
 ]
 judge = [
     "claude-agent-sdk>=0.1.0",

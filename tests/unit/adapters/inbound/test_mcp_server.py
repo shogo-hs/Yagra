@@ -1696,3 +1696,33 @@ def test_run_mcp_server_version_fallback(monkeypatch):
     asyncio.run(mcp_mod.run_mcp_server())
 
     assert version_used.get("version") == "0.0.0"
+
+
+def test_yagra_mcp_command_answers_over_stdio():
+    """`yagra mcp` を起動し、初期化と、引数を省いたツールの呼び出しに答えることを確かめる."""
+    import subprocess
+    import sys
+    from importlib.metadata import version
+
+    client = {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "0"},
+    }
+    messages = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": client},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_templates"}},
+    ]
+    done = subprocess.run(
+        [sys.executable, "-c", "from yagra import main; main()", "mcp"],
+        input="".join(json.dumps(message) + "\n" for message in messages),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    replies = {reply["id"]: reply["result"] for reply in map(json.loads, done.stdout.splitlines())}
+    assert replies[1]["serverInfo"]["name"] == "yagra"
+    assert replies[1]["serverInfo"]["version"] == version("yagra")
+    assert json.loads(replies[2]["content"][0]["text"])["templates"]
