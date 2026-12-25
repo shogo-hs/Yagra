@@ -1,6 +1,6 @@
 # ADR 0003: テンプレートを既存の Yagra に入れ、外す決まりを決める
 
-- ステータス: 提案(proposed)
+- ステータス: 承認済み(accepted)
 - 決定者: shogo-hs
 - 関連: [ADR 0002](./0002-adopt-template-baseline.md)
 

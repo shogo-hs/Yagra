@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -40,9 +41,6 @@ def create_mcp_server() -> Any:  # noqa: C901 - 既存の関数。分割は別�
             "Install it with 'uv add yagra[mcp]' or 'pip install yagra[mcp]'."
         ) from exc
 
-    server = Server("yagra")
-
-    @server.list_tools()
     async def list_tools() -> list[Tool]:
         """Returns the list of available MCP tools."""
         return [
@@ -373,7 +371,6 @@ def create_mcp_server() -> Any:  # noqa: C901 - 既存の関数。分割は別�
             ),
         ]
 
-    @server.call_tool()
     async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:  # noqa: C901 - 既存の関数。分割は別に扱う（ADR 0003）
         """Executes an MCP tool.
 
@@ -448,7 +445,70 @@ def create_mcp_server() -> Any:  # noqa: C901 - 既存の関数。分割は別�
 
         return [TextContent(type="text", text=json.dumps(result, ensure_ascii=False, indent=2))]
 
-    return server
+    server_class: Any = Server
+    if hasattr(server_class, "list_tools"):  # mcp 1.x registers handlers with decorators
+        server = server_class("yagra")
+        server.list_tools()(list_tools)
+        server.call_tool()(call_tool)
+        return server
+    return _create_server_for_mcp_v2(server_class, list_tools, call_tool)
+
+
+def _create_server_for_mcp_v2(
+    server_class: Any,
+    list_tools: Callable[[], Awaitable[list[Any]]],
+    call_tool: Callable[[str, dict[str, Any]], Awaitable[list[Any]]],
+) -> Any:
+    """Creates the server with the mcp 2.x API, keeping the behavior of 1.x.
+
+    The 2.x low-level server neither validates tool arguments nor turns handler
+    exceptions into tool results, so both are done here.
+
+    Args:
+        server_class: The ``mcp.server.Server`` class of mcp 2.x.
+        list_tools: Returns the available tools.
+        call_tool: Runs the named tool with the given arguments.
+
+    Returns:
+        A configured ``mcp.server.Server`` instance.
+    """
+    import jsonschema
+    from mcp import types
+
+    async def on_list_tools(_ctx: Any, _params: Any) -> Any:
+        return types.ListToolsResult(tools=await list_tools())
+
+    async def on_call_tool(_ctx: Any, params: Any) -> Any:
+        arguments = params.arguments or {}
+        try:
+            for tool in await list_tools():
+                if tool.name == params.name:
+                    jsonschema.validate(arguments, tool.input_schema)
+            return types.CallToolResult(content=await call_tool(params.name, arguments))
+        except jsonschema.ValidationError as exc:
+            message = f"Input validation error: {exc.message}"
+        except Exception as exc:
+            message = str(exc)
+        return types.CallToolResult.model_validate(
+            {"content": [{"type": "text", "text": message}], "isError": True}
+        )
+
+    return server_class(
+        "yagra",
+        version=_server_version(),
+        on_list_tools=on_list_tools,
+        on_call_tool=on_call_tool,
+    )
+
+
+def _server_version() -> str:
+    """Returns the installed yagra version, or ``"0.0.0"`` when it is unknown."""
+    from importlib.metadata import version as pkg_version
+
+    try:
+        return pkg_version("yagra")
+    except Exception:
+        return "0.0.0"
 
 
 def _resolve_mcp_workflow_path(base_dir: str | None) -> Path:
@@ -1182,16 +1242,9 @@ async def run_mcp_server() -> None:
     Raises:
         ImportError: If the mcp library is not installed.
     """
-    from importlib.metadata import version as pkg_version
-
     import mcp.server.stdio
     from mcp.server.lowlevel.server import NotificationOptions
     from mcp.server.models import InitializationOptions
-
-    try:
-        _server_version = pkg_version("yagra")
-    except Exception:
-        _server_version = "0.0.0"
 
     server = create_mcp_server()
     async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
@@ -1200,7 +1253,7 @@ async def run_mcp_server() -> None:
             write_stream,
             InitializationOptions(
                 server_name="yagra",
-                server_version=_server_version,
+                server_version=_server_version(),
                 capabilities=server.get_capabilities(
                     notification_options=NotificationOptions(),
                     experimental_capabilities={},

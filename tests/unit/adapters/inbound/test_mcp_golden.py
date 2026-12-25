@@ -376,50 +376,6 @@ class TestRunGoldenTestsTool:
 
 
 # ---------------------------------------------------------------------------
-# run_golden_tests registered in MCP server tool list
-# ---------------------------------------------------------------------------
-
-
-def test_run_golden_tests_tool_listed() -> None:
-    """Verify run_golden_tests appears in list_tools."""
-    try:
-        from yagra.adapters.inbound.mcp_server import create_mcp_server
-    except ImportError:
-        return
-
-    try:
-        server = create_mcp_server()
-    except ImportError:
-        return
-
-    import asyncio
-
-    list_tools_handler = None
-    for handler_name, handler_fn in server.request_handlers.items():
-        if "ListTools" in str(handler_name):
-            list_tools_handler = handler_fn
-            break
-
-    if list_tools_handler is None:
-        return
-
-    async def run() -> Any:
-        from mcp.types import ListToolsRequest
-
-        request = ListToolsRequest(method="tools/list")
-        result = await list_tools_handler(request)
-        return result
-
-    try:
-        result = asyncio.run(run())
-        tools = result.root.tools if hasattr(result, "root") else []
-        tool_names = [t.name for t in tools]
-        assert "run_golden_tests" in tool_names
-    except Exception:
-        pass
-
-
-# ---------------------------------------------------------------------------
 # call_tool dispatch for run_golden_tests
 # ---------------------------------------------------------------------------
 

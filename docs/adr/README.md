@@ -30,4 +30,4 @@
 
 - [0001: ADR運用を導入して設計判断を記録する](./0001-record-architecture-decisions.md) - 承認済み(accepted)
 - [0002: テンプレートの設計の決まりを引き継ぐ](./0002-adopt-template-baseline.md) - 承認済み(accepted)
-- [0003: テンプレートを既存の Yagra に入れ、外す決まりを決める](./0003-adopt-template-in-existing-library.md) - 提案(proposed)
+- [0003: テンプレートを既存の Yagra に入れ、外す決まりを決める](./0003-adopt-template-in-existing-library.md) - 承認済み(accepted)

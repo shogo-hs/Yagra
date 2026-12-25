@@ -63,6 +63,11 @@ jobs:
       - name: Pytest (unit + integration)
         run: uv run pytest -q --cov-report=xml --ignore=tests/integration/test_studio_js_utils.py
 
+      - name: Pytest (MCP サーバー、mcp 1.x)
+        run: |
+          uv run --isolated --all-extras --with 'mcp<2' python -c "from mcp.server import Server; assert hasattr(Server, 'list_tools')"
+          uv run --isolated --all-extras --with 'mcp<2' pytest -q --no-cov tests/unit/adapters/inbound
+
       - name: Install Playwright browsers
         run: uv run playwright install chromium --with-deps
 
