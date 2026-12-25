@@ -21,9 +21,7 @@ paths:
 
 ## 環境変数運用
 
-- `.env.development` / `.env.production` を利用する
-- 秘密情報は dotenvx の `encrypted:` 形式で管理する
-- `.env.keys` はコミット禁止
+- `AGENTS.md` の「環境変数と秘密情報」に従う（名前は `.env.example`、値は `.env`。`.env` はコミット禁止）
 
 ## 破壊的操作
 

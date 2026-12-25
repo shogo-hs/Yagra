@@ -5,7 +5,7 @@
 
 ## 1. 文脈
 
-- このプロジェクトは [python-project-template](https://github.com/shogo-hs/python-project-template) を、開発の途中で copier で取り込んだ（[ADR 0003](./0003-adopt-template-in-existing-library.md)）。
+- このプロジェクトは [python-project-template](https://github.com/shogo-hs/python-project-template) から作った。copier で配る今の形は、開発の途中で取り込み直した（[ADR 0003](./0003-adopt-template-in-existing-library.md)）。
 - テンプレートには、層の分け方・品質ゲート・文書の置き方などの決まりと、その理由（テンプレート ADR）がある。
 
 ## 2. 決定

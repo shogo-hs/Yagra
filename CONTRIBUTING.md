@@ -194,10 +194,9 @@ uv sync
 
 ## Environment Variables
 
-- `.env.development`: Development environment variables
-- `.env.production`: Production environment variables
-- Use `dotenvx` for encrypted secrets with `encrypted:` prefix
-- **Never commit `.env.keys`**
+- `.env.example`: Names and dummy values of the variables. Commit it, and update it when you add a variable
+- `.env`: Your actual values. **Never commit it**
+- Load it with `uv run --env-file .env <command>`
 
 ## Git Workflow
 
