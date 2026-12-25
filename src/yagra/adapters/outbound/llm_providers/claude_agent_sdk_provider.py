@@ -10,6 +10,10 @@ The SDK's ``query`` function is async-only, so this adapter wraps it with
 ``ThreadPoolExecutor`` when a running event loop is detected (to avoid the
 ``RuntimeError: asyncio.run() cannot be called from a running event loop``
 failure mode).
+
+Calls are isolated from the user's Claude Code environment: settings,
+CLAUDE.md, hooks, MCP servers, and tools are not loaded by default. The input
+may be untrusted text, and the result must not depend on who runs it.
 """
 
 from __future__ import annotations
@@ -97,7 +101,9 @@ class ClaudeAgentSDKProvider(LLMProviderPort):
             model: Model alias (defaults to the instance default when empty).
             timeout: Timeout in seconds (reserved for future use; the SDK
                 does not accept a timeout option directly).
-            **kwargs: Forwarded to ``ClaudeAgentOptions`` where applicable.
+            **kwargs: Forwarded to ``ClaudeAgentOptions``. Overrides the
+                isolation defaults (``setting_sources``, ``tools``,
+                ``strict_mcp_config``) when given.
 
         Returns:
             Parsed structured output dict returned by the SDK.
@@ -123,10 +129,16 @@ class ClaudeAgentSDKProvider(LLMProviderPort):
         combined_prompt = "\n\n".join(part for part in combined_prompt_parts if part)
 
         async def _invoke() -> dict[str, Any]:
+            isolation: dict[str, Any] = {
+                "setting_sources": [],
+                "tools": [],
+                # claude.ai のコネクターは上の 2 つでは外れない
+                "strict_mcp_config": True,
+            }
             options = ClaudeAgentOptions(
                 output_format={"type": "json_schema", "schema": schema},
                 model=effective_model,
-                **kwargs,
+                **{**isolation, **kwargs},
             )
             async for msg in query(prompt=combined_prompt, options=options):
                 if isinstance(msg, ResultMessage) and msg.structured_output is not None:
