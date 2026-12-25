@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
 ### Added
 - ✨ **Port/Adapter: `LLMProviderPort` に `complete` / `complete_streaming` を追加**: 既存の `complete_structured` に加え、自由記述の text completion (`complete`) と chunk streaming (`complete_streaming`) を port 契約へ正式化。戻り値は SDK 非依存の `LLMCompletion` / `LLMStreamChunk` / `LLMTokenUsage` dataclass（`yagra/ports/outbound/llm_provider.py`）で統一。`LiteLLMProvider` が両メソッドを実装し、`ClaudeAgentSDKProvider` は subset-only（4-field 構造化エラーで `LLMProviderConfigError` を送出）(#28)
 - ✨ **Handlers: `create_llm_handler` / `create_structured_llm_handler` / `create_streaming_llm_handler` を `LLMProviderPort` 経由に移行**: handlers 層から litellm への直接依存を撤去し、Port 経由の呼び出しへ統一。Judge handler と同じ Hybrid 解決（明示的な `provider` 引数 > `params["provider"]` 文字列 > default `"litellm"`）に対応。未知の provider 名は `{error, message, summary, hint}` の 4-field 構造化 payload を持つ `LLMHandlerConfigError` を送出 (#28)

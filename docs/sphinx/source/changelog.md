@@ -8,7 +8,20 @@ For the canonical changelog (Japanese), see [CHANGELOG.md](https://github.com/sh
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
+### Added
+- ✨ **Built-in handler `judge` (`create_judge_handler()`)**: Scores an input against a rubric declared in YAML (criteria, scale, `require_reasoning`) and returns structured scores with reasoning. It is discoverable through `yagra handlers`, Studio, and the MCP `list_handlers` tool. The default output key is `judge_result` and the default model is `sonnet`. With multiple criteria, the arithmetic mean is added as `_overall`
+- ✨ **Switchable LLM providers**: Added the `LLMProviderPort` protocol with two implementations: `LiteLLMProvider`, and `ClaudeAgentSDKProvider`, which uses Claude subscription authentication and needs no API key. The port covers structured output, free-form completion (`complete`), and chunk streaming (`complete_streaming`). `ClaudeAgentSDKProvider` supports structured output only (#28)
+- ✨ **`provider` for the `llm`, `structured_llm`, and `streaming_llm` handlers**: These handlers now call the LLM through `LLMProviderPort`. The provider is resolved from the explicit `provider` argument, then `params.provider`, then the default `"litellm"`. An unknown provider name raises `LLMHandlerConfigError` with a structured payload (#28)
+- 🧰 **`yagra.handlers.errors` module**: `LLMHandlerError`, `LLMHandlerConfigError`, and `LLMHandlerCallError` are now defined here. Existing imports from `yagra.handlers.llm_handler` keep working (#28)
+- 📦 **Optional extra `yagra[judge]`**: Installs `claude-agent-sdk`. Without it, using that provider fails with the structured error `claude_agent_sdk_not_installed` and a hint
+- 📚 **Example `examples/self-improve/`**: A two-node workflow (`generate` → `judge`) that walks through an LLM-as-a-Judge improvement cycle (#24)
+
 ### Changed
+- 🛡️ **MCP `apply_update` now requires golden tests to pass by default**: The new `golden_pass_required` argument defaults to `true`. If any golden test fails, the workflow file is not written and the structured error `golden_not_passed` is returned. Pass an existing `run_golden_tests` result as `last_golden_result` to avoid running the tests twice, or set `golden_dir` to change the location (default `.yagra/golden`)
+- 🔄 **LLM error messages**: `LLM returned empty response` and `LLM returned None content` are now `litellm returned empty choices` and `litellm returned None content` (#28)
+- 🔄 **`structured_llm` no longer records token usage in traces**: The structured output call of `LLMProviderPort` does not return token usage. `llm` and `streaming_llm` still record it (#28)
 - 🔧 **`langchain-core` is now declared as a direct dependency**: It was already always installed through `langgraph`, so the installed packages do not change
 - 📦 **Build backend switched from hatchling to uv_build**: The files in the wheel do not change. The sdist now contains only `src/`, `README.md`, `LICENSE`, and `pyproject.toml`, and no longer includes `tests/`, `docs/`, or `examples/`
 
